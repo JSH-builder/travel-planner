@@ -1,19 +1,24 @@
 /* Supabase 연결: RPC 호출, 사진·영상 업로드 */
-import * as off from "./offline.js?v=2612040150";
-import { store } from "./util.js?v=2612040150";
+import * as off from "./offline.js?v=2612040206";
+import { store } from "./util.js?v=2612040206";
+import { accessToken, refresh, signedIn } from "./auth.js?v=2612040206";
+import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612040206";
 
 export const CFG = window.TRAVEL_CONFIG || {};
-export const MAX_VIDEO_MB = 50; // Supabase 무료 플랜 파일 1개 최대 크기
+export const MAX_VIDEO_MB = 50; // Supabase 저장소 한도 (사진·영상은 이제 구글 드라이브라 바우처 등에만 해당)
 
 function headers(extra = {}) {
   const h = { apikey: CFG.key, ...extra };
-  if (!String(CFG.key).startsWith("sb_")) h.Authorization = `Bearer ${CFG.key}`;
+  const t = accessToken(); // 구글 로그인한 경우: 허락된 계정인지 서버가 이 토큰으로 확인
+  if (t) h.Authorization = `Bearer ${t}`;
+  else if (!String(CFG.key).startsWith("sb_")) h.Authorization = `Bearer ${CFG.key}`;
   return h;
 }
 
 /** 실제 요청. 연결 문제면 e.offline = true (빨리 연결이 끊긴 경우) / e.slow = true (응답이 너무 늦음) */
-async function send(fn, params) {
+async function send(fn, params, retried = false) {
   if (navigator.onLine === false) throw Object.assign(new Error("오프라인이에요"), { offline: true });
+  if (signedIn()) await refresh();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 20000);
   let res;
@@ -35,7 +40,9 @@ async function send(fn, params) {
   try {
     data = text ? JSON.parse(text) : null;
   } catch {}
-  if (!res.ok) throw new Error(data?.message || res.statusText || "요청 실패");
+  // 토큰이 막 만료됐으면 한 번 새로 받아 다시 시도
+  if (res.status === 401 && signedIn() && !retried && (await refresh(true))) return send(fn, params, true);
+  if (!res.ok) throw Object.assign(new Error(data?.message || res.statusText || "요청 실패"), { status: res.status });
   return data;
 }
 
@@ -93,6 +100,7 @@ let signed = (() => {
 
 export const fileUrl = (path) => {
   if (!path) return "";
+  if (isDrivePath(path)) return driveUrl(path); // 구글 드라이브 (서비스 워커가 가져옴)
   // 오프라인에서는 지난 주소(만료돼도)로 서비스 워커 저장본을 찾는다
   if (isDocPath(path)) return signed[path]?.url || "";
   return `${CFG.url}/storage/v1/object/public/photos/${path.split("/").map(encodeURIComponent).join("/")}`;
@@ -144,6 +152,14 @@ const EXT = {
 export async function uploadFile(tripId, file, onProgress, { folder = "", max = 1800, quality = 0.84 } = {}) {
   const isVideo = file.type.startsWith("video/");
   const isPdf = file.type === "application/pdf";
+  // 사진·영상(바우처 제외)은 소유자의 구글 드라이브로 원본 그대로 (크기 제한 없음)
+  if (folder !== "docs" && (isVideo || file.type.startsWith("image/"))) {
+    let title = "";
+    try {
+      title = (JSON.parse(store("recentTrips") || "[]").find((r) => r.id === tripId) || {}).title || "";
+    } catch {}
+    return uploadToDrive(tripId, title, file, onProgress);
+  }
   if (isVideo && file.size > MAX_VIDEO_MB * 1024 * 1024) {
     throw new Error(`영상은 ${MAX_VIDEO_MB}MB 이하만 올릴 수 있어요 (무료 저장 공간 한도). 짧게 잘라서 올려 주세요.`);
   }
@@ -175,8 +191,9 @@ export async function uploadFile(tripId, file, onProgress, { folder = "", max = 
 
 /** 저장소 파일 지우기 (서버 함수: 이미 DB에서 지운, 안 쓰이는 파일만 지워짐). 실패해도 화면 작업은 계속 */
 export async function deleteFiles(paths) {
+  await deleteDriveFiles(paths.filter(Boolean));
   const byTrip = {};
-  paths.filter(Boolean).forEach((p) => (byTrip[p.split("/")[0]] ||= []).push(p));
+  paths.filter((p) => p && !isDrivePath(p)).forEach((p) => (byTrip[p.split("/")[0]] ||= []).push(p));
   const owner = ownerKey();
   await Promise.all(Object.entries(byTrip).map(([trip, list]) =>
     filesFn({ action: "delete", trip, paths: list, ...(owner ? { owner_key: owner } : {}) })

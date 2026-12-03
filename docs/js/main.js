@@ -1,25 +1,54 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612040150";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612040150";
-import { icon } from "./icons.js?v=2612040150";
-import { openTrip, stop } from "./trip.js?v=2612040150";
-import { isInstalled, openInstallGuide } from "./ui.js?v=2612040150";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612040150";
-import { lazyWiki } from "./wiki.js?v=2612040150";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612040206";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612040206";
+import { icon } from "./icons.js?v=2612040206";
+import { openTrip, stop } from "./trip.js?v=2612040206";
+import { isInstalled, openInstallGuide } from "./ui.js?v=2612040206";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612040206";
+import { lazyWiki } from "./wiki.js?v=2612040206";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612040206";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612040206";
 
 const $app = document.getElementById("app");
 
-function route() {
+// ---------- 로그인 상태 ----------
+// acct: 서버가 확인한 내 계정 {email, member, role} (허락된 두 사람인지)
+let acct = (() => {
+  try {
+    return JSON.parse(localStorage.getItem("acct") || "null");
+  } catch {
+    return null;
+  }
+})();
+const canManage = () => !!ownerKey() || !!acct?.member;
+async function loadAccount() {
+  if (!signedIn()) {
+    acct = null;
+    return null;
+  }
+  await refresh();
+  try {
+    acct = await rpc("my_account");
+    store("acct", JSON.stringify(acct));
+  } catch {}
+  return acct;
+}
+
+async function route() {
+  if (takeRedirect()) await loadAccount(); // 구글 로그인에서 막 돌아옴
   stop();
   window.scrollTo(0, 0);
   document.title = "여행 계획";
   if (!CFG.url || !CFG.key) return notConfigured();
-  const parts = (location.hash.slice(1) || "/").split("/").filter(Boolean); // ["trip", id, tab, sub]
-  if (parts[0] === "trip" && /^[0-9a-f-]{36}$/i.test(parts[1] || "")) return openTrip(parts[1], parts[2], parts[3] || "");
+  const parts = (location.hash.slice(1).split("?")[0] || "/").split("/").filter(Boolean); // ["trip", id, tab, sub]
+  if (parts[0] === "trip" && /^[0-9a-f-]{36}$/i.test(parts[1] || "")) {
+    if (canManage()) await Promise.race([shareTokenWithSW(), new Promise((r) => setTimeout(r, 2500))]); // 드라이브 사진 보기용
+    return openTrip(parts[1], parts[2], parts[3] || "");
+  }
   if (parts[0] === "login") return login();
   if (parts[0] === "share") return shareInbox();
-  if (parts[0] === "new") return ownerKey() ? newTrip() : (location.hash = "#/login");
-  return ownerKey() ? myTrips() : landing();
+  if (parts[0] === "new") return canManage() ? newTrip() : (location.hash = "#/login");
+  return canManage() ? myTrips() : landing();
 }
 window.addEventListener("hashchange", route);
 
@@ -31,7 +60,7 @@ async function shareInbox() {
   } catch {}
   let trips = [];
   try {
-    trips = ownerKey() ? await ownerRpc("list_trips") : JSON.parse(store("recentTrips") || "[]");
+    trips = canManage() ? await ownerRpc("list_trips") : JSON.parse(store("recentTrips") || "[]");
   } catch {
     trips = JSON.parse(store("recentTrips") || "[]");
   }
@@ -83,11 +112,24 @@ function landing() {
   $app.innerHTML = `<div class="page landing">
     <p class="eyebrow">TRAVEL JOURNAL</p>
     <h1 class="display">함께 떠나는<br>여행 노트</h1>
-    <p class="muted">공유받은 여행 링크로 들어와 주세요.</p>
+    <p class="muted">함께 쓰는 구글 계정으로 로그인해 주세요.</p>
+    <button class="btn btn-ink btn-block google-btn" data-google-login style="margin-top:20px">${icon("user", 18)} Google로 로그인</button>
+    ${loginError()}
     ${recent.length ? `<section class="sec">${secHead("최근 본 여행", "RECENT")}<ul class="list">${recent.map((r) =>
       `<li><a href="#/trip/${esc(r.id)}"><span class="grow">${esc(r.title)}</span>${icon("next", 18)}</a></li>`).join("")}</ul></section>` : ""}
-    <p class="center"><a class="link" href="#/login">${icon("key", 16)} 소유자 로그인</a></p></div>`;
+    <p class="center"><a class="link" href="#/login">${icon("key", 16)} 소유자 키로 로그인</a></p></div>`;
 }
+
+function loginError() {
+  let m = "";
+  try {
+    m = sessionStorage.getItem("loginError") || "";
+    sessionStorage.removeItem("loginError");
+  } catch {}
+  if (acct && !acct.member && signedIn()) m = `${acct.email}은(는) 아직 허락되지 않은 계정이에요. 소유자에게 추가해 달라고 해 주세요.`;
+  return m ? `<p class="hint warn-text" style="margin-top:12px">${icon("alert", 14)} ${esc(m)}</p>` : "";
+}
+document.addEventListener("click", (e) => e.target.closest("[data-google-login]") && signIn(location.hash.includes("login") ? "#/" : location.hash));
 
 document.addEventListener("click", (e) => e.target.closest("[data-install-guide]") && openInstallGuide());
 // 내 여행 목록 → 썸네일 버튼: 여행을 열면서 바로 표지 고르기 창을 띄운다
@@ -100,17 +142,83 @@ document.addEventListener("click", (e) => {
 
 const secHead = (title, eyebrow) => `<header class="sec-head"><div><p class="eyebrow">${eyebrow}</p><h2>${title}</h2></div></header>`;
 
-function login() {
+/** 계정 화면: 구글 로그인 · 함께 쓰는 사람 · 구글 드라이브 연결 · (예전 방식) 소유자 키 */
+async function login() {
+  $app.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
+  const q = new URLSearchParams(location.hash.split("?")[1] || "");
+  const driveMsg = { ok: "구글 드라이브를 연결했어요", fail: "드라이브 연결에 실패했어요. 다시 시도해 주세요", cancel: "드라이브 연결을 취소했어요" }[q.get("drive")];
+  if (driveMsg) toast(driveMsg);
+  if (signedIn()) await loadAccount();
+  const me = signedIn() ? acct : null;
+  const owner = me?.role === "owner" || !!ownerKey();
+  let members = [];
+  let drive = { connected: false };
+  if (me?.member) {
+    try {
+      members = await rpc("list_members");
+    } catch {}
+  }
+  if (canManage()) drive = await driveStatus();
+
   $app.innerHTML = `<div class="page">
     <header class="page-head"><a class="icon-btn" href="#/" aria-label="뒤로">${icon("back", 24)}</a></header>
-    <p class="eyebrow">OWNER</p><h1 class="display sm">소유자 로그인</h1>
-    <p class="muted">연결 설정 때 만들어진 소유자 키를 넣으면 이 기기에서 여행을 만들고 지울 수 있어요.
-      PC의 <b>소유자 키 복사.bat</b>을 실행하면 클립보드에 복사돼요.</p>
-    <form class="stack" data-login style="margin-top:20px">
-      <input class="input input-lg" name="key" autocomplete="off" placeholder="소유자 키 붙여넣기" required>
-      <button class="btn btn-ink btn-block" type="submit">로그인</button>
-      ${ownerKey() ? `<button class="btn btn-block btn-ghost" type="button" data-logout>이 기기에서 로그아웃</button>` : ""}
-    </form></div>`;
+    <p class="eyebrow">ACCOUNT</p><h1 class="display sm">계정</h1>
+
+    <section class="sec acct-sec"><h3>구글 계정</h3>
+      ${me ? `<p><b>${esc(me.email || sessionEmail())}</b><br><small class="muted">${me.member ? (me.role === "owner" ? "소유자 · 모든 기능" : "함께 쓰는 사람 · 모든 기능") : "아직 허락되지 않은 계정이에요. 소유자에게 추가해 달라고 해 주세요."}</small></p>
+        <button class="btn btn-line btn-block" data-signout>이 기기에서 로그아웃</button>`
+      : `<p class="muted">함께 쓰는 두 사람만 여행을 보고 고칠 수 있어요.</p>
+        <button class="btn btn-ink btn-block" data-google-login>${icon("user", 18)} Google로 로그인</button>`}
+    </section>
+
+    ${me?.member ? `<section class="sec acct-sec"><h3>함께 쓰는 사람</h3>
+      <ul class="list">${members.map((m) => `<li><span class="grow">${esc(m.email)} <small class="muted">${m.role === "owner" ? "소유자" : ""}</small></span>
+        ${owner && m.role !== "owner" ? `<button class="chip-btn sm" data-member-off="${esc(m.email)}">빼기</button>` : ""}</li>`).join("")}</ul>
+      ${owner ? `<form class="row-form" data-member-add><input class="input" name="email" type="email" placeholder="연인의 구글 이메일" required>
+        <button class="btn btn-ink" type="submit">추가</button></form>
+        <p class="hint">추가한 사람이 그 구글 계정으로 로그인하면 나와 똑같이 쓸 수 있어요.</p>` : ""}
+    </section>` : ""}
+
+    ${canManage() ? `<section class="sec acct-sec"><h3>사진·영상 저장소</h3>
+      <p>${drive.connected ? `${icon("check", 16)} 구글 드라이브 연결됨 <small class="muted">${esc(drive.account || "")} · '여행 노트' 폴더</small>`
+        : `${icon("alert", 16)} 구글 드라이브가 아직 연결되지 않았어요 <small class="muted">사진·영상을 올리려면 연결이 필요해요</small>`}</p>
+      ${owner && signedIn() ? `<button class="btn ${drive.connected ? "btn-line" : "btn-ink"} btn-block" data-drive-connect>${drive.connected ? "다시 연결" : "내 구글 드라이브 연결"}</button>
+        <p class="hint">이 앱이 만든 파일만 볼 수 있는 권한(drive.file)만 받아요. 드라이브의 다른 파일에는 접근하지 않아요.</p>` : ""}
+    </section>` : ""}
+
+    <details class="sec acct-sec"><summary>소유자 키로 로그인 (예전 방식)</summary>
+      <form class="stack" data-login style="margin-top:12px">
+        <input class="input" name="key" autocomplete="off" placeholder="소유자 키 붙여넣기" required>
+        <button class="btn btn-line btn-block" type="submit">로그인</button>
+        ${ownerKey() ? `<button class="btn btn-block btn-ghost" type="button" data-logout>소유자 키 지우기</button>` : ""}
+      </form></details>
+  </div>`;
+
+  $("[data-signout]")?.addEventListener("click", () => {
+    signOut();
+    acct = null;
+    location.hash = "#/";
+  });
+  $("[data-drive-connect]")?.addEventListener("click", () => connectDrive().catch((e) => toast(e.message)));
+  $("[data-member-add]")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await rpc("set_member", { p_email: e.target.email.value, p_active: true });
+      toast("추가했어요");
+      login();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+  $$("[data-member-off]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm(`${b.dataset.memberOff}을(를) 함께 쓰는 사람에서 뺄까요?`)) return;
+    try {
+      await rpc("set_member", { p_email: b.dataset.memberOff, p_active: false });
+      login();
+    } catch (err) {
+      toast(err.message);
+    }
+  }));
   $("[data-logout]")?.addEventListener("click", () => {
     store("ownerKey", null);
     location.hash = "#/";

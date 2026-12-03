@@ -35,6 +35,17 @@ async function isOwner(key: unknown) {
   return data === true;
 }
 
+/** 허락된 구글 계정으로 로그인했는지 (로그인 토큰의 이메일이 app_members에 있는지) */
+async function isMember(req: Request) {
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token || token.startsWith("sb_")) return false;
+  const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false },
+  });
+  const { data } = await user.rpc("my_account");
+  return data?.member === true;
+}
+
 const cleanPaths = (trip: string, paths: unknown) =>
   (Array.isArray(paths) ? paths : [])
     .filter((p): p is string => typeof p === "string" && p.startsWith(`${trip}/`) && !p.includes("..") && p.length < 400)
@@ -123,6 +134,9 @@ Deno.serve(async (req) => {
   if (!UUID.test(trip)) return json({ error: "잘못된 여행 id" }, 400);
 
   try {
+    // 로그인한 두 사람 또는 작업기(소유자 키)만
+    if (!(await isOwner(body.owner_key)) && !(await isMember(req))) return json({ error: "로그인이 필요해요" }, 401);
+
     if (body.action === "delete") {
       const paths = cleanPaths(trip, body.paths);
       if (!paths.length) return json({ deleted: 0 });

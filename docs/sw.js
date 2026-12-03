@@ -4,7 +4,7 @@
  * - 사진(내 저장소·위키미디어)·글꼴: 저장본 먼저 → 없으면 받아서 저장 (본 사진은 오프라인에서도 보임)
  * - 여행 데이터(Supabase 함수 호출)는 POST라 여기서 다루지 않고 js/offline.js가 저장한다
  */
-const SHELL = "shell-2612040150";
+const SHELL = "shell-2612040206";
 const MEDIA = "media-v1";
 const MEDIA_MAX = 800; // 사진 저장 최대 개수 (넘으면 오래된 것부터 지움)
 
@@ -12,7 +12,7 @@ const CORE = [
   "./", "index.html", "app.css", "config.js", "manifest.webmanifest",
   "icons/favicon.svg", "icons/favicon-32.png", "icons/icon-192.png", "icons/apple-touch-icon.png",
   ...["main", "api", "offline", "util", "icons", "ui", "wiki", "record", "video", "trip", "trip-shared", "trip-overview",
-    "trip-schedule", "trip-spots", "trip-album", "trip-money", "trip-prep", "trip-menu", "trip-plan", "geo", "trip-youtube", "trip-cost", "trip-voucher", "trip-push"].map((n) => `js/${n}.js`),
+    "trip-schedule", "trip-spots", "trip-album", "trip-money", "trip-prep", "trip-menu", "trip-plan", "geo", "trip-youtube", "trip-cost", "trip-voucher", "trip-push", "auth", "drive"].map((n) => `js/${n}.js`),
 ];
 
 self.addEventListener("install", (e) => {
@@ -42,6 +42,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method === "POST" && new URL(req.url).pathname.endsWith("/share-target")) return e.respondWith(receiveShare(req));
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (url.origin === location.origin && url.pathname.includes("/__drive/")) return e.respondWith(driveFetch(req, url));
   if (url.origin === location.origin) return e.respondWith(networkFirst(req));
   if (isMedia(url) && !url.pathname.includes("/w/api.php")) return e.respondWith(cacheFirst(req, MEDIA, true, isSigned(url)));
   if (isFont(url)) return e.respondWith(cacheFirst(req, SHELL, false));
@@ -73,6 +74,36 @@ self.addEventListener("notificationclick", (e) => {
     return self.clients.openWindow(url);
   })());
 });
+
+// 구글 드라이브 파일: 앱 안 주소 __drive/파일ID → 드라이브에서 가져오기 (토큰은 화면이 drive-token 저장소에 넣어 둠)
+// 사진은 받아서 저장(오프라인에서도 보임), 영상은 필요한 부분(Range)만 그때그때
+async function driveFetch(req, url) {
+  const id = decodeURIComponent(url.pathname.split("/__drive/")[1] || "");
+  const range = req.headers.get("range");
+  const cache = await caches.open(MEDIA);
+  const key = url.origin + url.pathname;
+  if (!range) {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  }
+  let t = null;
+  try {
+    t = await (await (await caches.open("drive-token")).match("./__drive_token"))?.json();
+  } catch {}
+  if (!t?.token) return new Response("", { status: 401, statusText: "drive token missing" });
+  try {
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, {
+      headers: { Authorization: `Bearer ${t.token}`, ...(range ? { Range: range } : {}) },
+    });
+    if (!range && res.ok && (res.headers.get("content-type") || "").startsWith("image/")) {
+      await cache.put(key, res.clone());
+      trimCache(cache);
+    }
+    return res;
+  } catch {
+    return new Response("", { status: 504, statusText: "offline" });
+  }
+}
 
 // 안드로이드 '공유' → 여행 노트: 파일·글을 share-inbox에 넣고 앱에서 여행을 고르게 한다
 async function receiveShare(req) {

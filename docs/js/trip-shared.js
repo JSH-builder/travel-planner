@@ -1,14 +1,14 @@
 /* 여행 화면 공용: 데이터 도우미·사진·저장·시트 닫기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612040150";
-import { icon } from "./icons.js?v=2612040150";
-import { isMaking, renderRecord } from "./record.js?v=2612040150";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612040150";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612040206";
+import { icon } from "./icons.js?v=2612040206";
+import { isMaking, renderRecord } from "./record.js?v=2612040206";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612040206";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612040150";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612040150";
-import { T, apply, header, reload, render } from "./trip.js?v=2612040150";
+} from "./util.js?v=2612040206";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612040206";
+import { T, apply, header, reload, render } from "./trip.js?v=2612040206";
 
 // ---------- 데이터 도우미 ----------
 export const trip = () => T.data.trip;
@@ -18,7 +18,15 @@ export const itemById = (id) => T.data.items.find((i) => i.id === id);
 export const mediaOf = (itemId) => T.data.media.filter((m) => m.item_id === itemId);
 export const dayOf = (d) => T.data.days.find((x) => x.day_date === d) || {};
 export const days = () => tripDays(trip());
-export const isOwner = () => !!ownerKey();
+// 소유자 기능(여행 지우기 등): 소유자 키 또는 허락된 구글 계정(두 사람이 같은 기능)
+export const isOwner = () => {
+  if (ownerKey()) return true;
+  try {
+    return !!JSON.parse(localStorage.getItem("acct") || "null")?.member && !!localStorage.getItem("sbSession");
+  } catch {
+    return false;
+  }
+};
 
 /** 자동 사진 찾기 속성. 식당·카페는 동명 브랜드 등 엉뚱한 사진이 많아 쓰지 않는다 */
 export function wikiAttrs(i) {

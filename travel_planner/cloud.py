@@ -17,6 +17,9 @@ class Cloud:
 
     def _headers(self) -> dict:
         headers = {"apikey": self.key, "Content-Type": "application/json"}
+        # 작업기는 구글 로그인 대신 소유자 키로 통과 (DB 잠금 _gate·서버 함수가 확인)
+        if self.owner_key:
+            headers["x-owner-key"] = self.owner_key
         # 예전 형식(JWT) anon 키는 Authorization에도 넣는다. 새 형식(sb_publishable_...)은 넣으면 안 됨
         if not self.key.startswith("sb_"):
             headers["Authorization"] = f"Bearer {self.key}"

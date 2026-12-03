@@ -927,3 +927,11 @@ button.tl-time { border: 0; background: none; padding: 4px 0; margin: 0; font: i
 .worker-bar.bad { padding: 10px 12px; margin: 0 0 14px; border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); border-radius: var(--r); color: var(--ink); }
 .worker-bar.bad .dot { background: var(--danger); }
 .worker-bar small { display: block; margin-top: 2px; color: var(--ink-3); }
+
+/* 계정 화면 */
+.acct-sec { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); }
+.acct-sec h3 { margin: 0 0 10px; font-size: 15px; }
+.acct-sec summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--ink-2); }
+.acct-sec .list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.row-form { display: flex; gap: 8px; margin-top: 10px; }
+.row-form .input { flex: 1; min-width: 0; }
