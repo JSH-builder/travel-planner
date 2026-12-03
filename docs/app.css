@@ -935,3 +935,14 @@ button.tl-time { border: 0; background: none; padding: 4px 0; margin: 0; font: i
 .acct-sec .list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
 .row-form { display: flex; gap: 8px; margin-top: 10px; }
 .row-form .input { flex: 1; min-width: 0; }
+
+/* 당일 일정 고치기 */
+.lock-mark { margin-right: 4px; font-size: .85em; }
+.late-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.late-btns .chip-btn { min-height: 34px; padding: 0 12px; font-size: 13.5px; }
+.shift-conf { margin: 8px 0 14px; padding-left: 18px; }
+.shift-conf small { color: var(--danger); }
+.undo-bar { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 10px 14px; border-radius: 999px;
+  background: var(--ink); color: var(--paper); font-size: 13.5px; z-index: 60; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+.undo-bar button { border: 0; background: none; color: var(--accent); font-weight: 800; cursor: pointer; white-space: nowrap; }

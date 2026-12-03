@@ -168,3 +168,8 @@ language sql stable security definer set search_path = public as $$
   select md5(coalesce(public.get_trip(p_trip)::text, ''));
 $$;
 grant execute on function public.trip_rev(uuid) to anon, authenticated;
+
+-- ---------- 고정 일정 (2026-12-04) ----------
+-- 일정을 밀 때 건드리지 않을 일정. 항공·페리·공연·바우처 붙은 일정은 화면에서 자동으로 고정 취급
+alter table public.items add column if not exists locked boolean not null default false;
+-- upsert_item에 반영: "if p_item ? 'locked' then r.locked := ..." + update 문에 "locked = r.locked" (적용 시 pg_get_functiondef로 끼워 넣음)

@@ -2,12 +2,14 @@
  * - 일정(확정 일정·스팟)마다 비용 → 지출로 자동 기록 (set_item_cost: 일정 하나당 지출 하나, 지우면 같이 지워짐)
  * - 스팟을 일정에 넣으면 필요한 할 일(예약·현금·티켓)을 자동으로 만들고, 일정에서 빼면 지움
  */
-import { rpc } from "./api.js?v=2612040304";
-import { icon } from "./icons.js?v=2612040304";
-import { openSheet } from "./ui.js?v=2612040304";
-import { $, CATS, dayLabel, esc, isSpot, md, toast, won } from "./util.js?v=2612040304";
-import { EXP_CATS, T, reload } from "./trip.js?v=2612040304";
-import { closed, itemById, trip } from "./trip-shared.js?v=2612040304";
+import { rpc } from "./api.js?v=2612040707";
+import { autoLocked, isLocked } from "./trip-shift.js?v=2612040707";
+import { toMin } from "./geo.js?v=2612040707";
+import { icon } from "./icons.js?v=2612040707";
+import { openSheet } from "./ui.js?v=2612040707";
+import { $, CATS, dayLabel, esc, isSpot, md, toast, won } from "./util.js?v=2612040707";
+import { EXP_CATS, T, reload } from "./trip.js?v=2612040707";
+import { closed, itemById, trip } from "./trip-shared.js?v=2612040707";
 
 export const costOf = (itemId) => T?.data.expenses.find((e) => e.item_id === itemId);
 
@@ -223,7 +225,10 @@ export function openTimelineMenu(id) {
     <p class="eyebrow">${spot ? CATS[i.category].en : "SCHEDULE"}</p>
     <h2 class="sheet-title">${esc(i.name)}</h2>
     <p class="muted">${i.day_date ? dayLabel(i.day_date) : "날짜 미정"}${i.time ? ` · ${esc(i.time)}${i.end_time ? `~${esc(i.end_time)}` : ""}` : ""}</p>
+    ${i.day_date && toMin(i.time) != null ? `<p class="sub-label" style="margin-top:4px">시간 옮기기 <small>· 뒤 일정도 같이 (🔒 고정 일정 앞까지)</small></p>
+      <div class="late-btns">${[-30, -15, 15, 30, 60].map((d) => `<button class="chip-btn" data-act="shift" data-id="${id}" data-d="${d}">${d > 0 ? "+" : "−"}${Math.abs(d)}분</button>`).join("")}</div>` : ""}
     <div class="menu-list">
+      ${i.day_date && toMin(i.time) != null ? `<button data-act="lock" data-id="${id}">${isLocked(i) ? "🔓" : "🔒"}<span>${isLocked(i) ? "고정 풀기" : "고정하기"}<small>${autoLocked(i) ? "항공·페리·공연·바우처는 자동 고정이에요" : "일정을 밀 때 이 일정은 그대로 둬요"}</small></span></button>` : ""}
       <button data-act="${spot ? "plan" : "sched-open"}" data-id="${id}" ${spot ? `data-day="${esc(i.day_date || "")}"` : ""}>${icon("clock", 20)}<span>시간·날짜 바꾸기${spot ? "<small>빈 시간·동선으로 다시 추천</small>" : ""}</span></button>
       <button data-act="cost" data-id="${id}">${icon("wallet", 20)}<span>${c ? `비용 고치기<small>${won(c.amount)}원</small>` : "비용 넣기"}</span></button>
       ${(T.data.vouchers || []).some((v) => v.item_id === id) ? `<button data-act="voucher-show" data-id="${id}">${icon("ticket", 20)}<span>바우처 보기<small>QR·예약 확인서</small></span></button>`

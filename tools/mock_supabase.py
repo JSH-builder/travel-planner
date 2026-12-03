@@ -174,7 +174,7 @@ def update_trip(p_trip, p_patch):
 
 
 ITEM_FIELDS = ("category", "name", "area", "day_date", "time", "note", "price", "reservation_needed", "search_query", "sort", "thumb_path",
-               "end_time", "place", "lat", "lng", "stay_min")
+               "end_time", "place", "lat", "lng", "stay_min", "locked")
 
 
 def clean_links(v):
