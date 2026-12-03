@@ -1,8 +1,8 @@
 /* Supabase 연결: RPC 호출, 사진·영상 업로드 */
-import * as off from "./offline.js?v=2612040302";
-import { store } from "./util.js?v=2612040302";
-import { accessToken, refresh, signedIn } from "./auth.js?v=2612040302";
-import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612040302";
+import * as off from "./offline.js?v=2612040304";
+import { store } from "./util.js?v=2612040304";
+import { accessToken, refresh, signedIn } from "./auth.js?v=2612040304";
+import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612040304";
 
 export const CFG = window.TRAVEL_CONFIG || {};
 export const MAX_VIDEO_MB = 50; // Supabase 저장소 한도 (사진·영상은 이제 구글 드라이브라 바우처 등에만 해당)
@@ -112,7 +112,9 @@ export const fileUrl = (path) => {
 
 async function filesFn(body) {
   const k = !accessToken() && store("ownerKey");
-  const res = await fetch(FILES_FN(), { method: "POST", headers: headers({ "Content-Type": "application/json" }),
+  const h = headers({ "Content-Type": "application/json" });
+  delete h["x-owner-key"]; // 서버 함수는 이 머리글을 허용하지 않음(브라우저가 막음) → 소유자 키는 본문으로
+  const res = await fetch(FILES_FN(), { method: "POST", headers: h,
     body: JSON.stringify(k ? { owner_key: k, ...body } : body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "파일 요청 실패");

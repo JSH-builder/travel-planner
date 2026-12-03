@@ -1,13 +1,13 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612040302";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612040302";
-import { icon } from "./icons.js?v=2612040302";
-import { openTrip, stop } from "./trip.js?v=2612040302";
-import { isInstalled, openInstallGuide } from "./ui.js?v=2612040302";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612040302";
-import { lazyWiki } from "./wiki.js?v=2612040302";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612040302";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612040302";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612040304";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612040304";
+import { icon } from "./icons.js?v=2612040304";
+import { openTrip, stop } from "./trip.js?v=2612040304";
+import { isInstalled, openInstallGuide } from "./ui.js?v=2612040304";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612040304";
+import { lazyWiki } from "./wiki.js?v=2612040304";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612040304";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612040304";
 
 const $app = document.getElementById("app");
 
