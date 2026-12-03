@@ -817,17 +817,15 @@ values ('photos', 'photos', true, 52428800,
         array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm', 'application/pdf'])
 on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
+-- 목록 조회(SELECT)·지우기(DELETE) 정책은 두지 않는다: 목록이 열리면 여행 id(폴더 이름)가 드러난다.
+-- 사진은 공개 주소로 보이고, 지우기·바우처 원본(비공개 저장소 vault)은 서버 함수 supabase/functions/files 가 처리 (patch_lockdown.sql)
 drop policy if exists "trip photos read" on storage.objects;
-create policy "trip photos read" on storage.objects for select to anon, authenticated
-  using (bucket_id = 'photos' and public.trip_exists((storage.foldername(name))[1]));
 
 drop policy if exists "trip photos upload" on storage.objects;
 create policy "trip photos upload" on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'photos' and public.trip_exists((storage.foldername(name))[1]));
 
 drop policy if exists "trip photos delete" on storage.objects;
-create policy "trip photos delete" on storage.objects for delete to anon, authenticated
-  using (bucket_id = 'photos' and public.trip_exists((storage.foldername(name))[1]));
 
 -- ---------- 일정 알림 (웹 푸시) ----------
 -- 휴대폰이 알림을 켜면 구독 정보(endpoint·키)를 여행에 저장하고, 소유자 PC 작업기가 시간에 맞춰 보낸다.
