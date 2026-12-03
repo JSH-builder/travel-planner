@@ -59,13 +59,36 @@ class Cloud:
         except urllib.error.URLError as e:
             raise CloudError(f"Supabase에 연결할 수 없습니다: {e.reason}") from None
 
-    def delete_files(self, paths: list[str]) -> None:
-        if not paths:
-            return
-        req = urllib.request.Request(f"{self.url}/storage/v1/object/photos", method="DELETE",
-                                     data=json.dumps({"prefixes": paths}).encode(), headers=self._headers())
+    # ---------- 파일 서버 함수 (저장소 목록·지우기·바우처 원본은 여기서만) ----------
+    def files_fn(self, **body):
+        req = urllib.request.Request(f"{self.url}/functions/v1/files", data=json.dumps(body).encode(), method="POST",
+                                     headers=self._headers())
         try:
-            with urllib.request.urlopen(req, timeout=30):
+            with urllib.request.urlopen(req, timeout=120) as res:
+                return json.loads(res.read().decode("utf-8") or "{}")
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")
+            try:
+                detail = json.loads(detail).get("error", detail)
+            except json.JSONDecodeError:
                 pass
-        except (urllib.error.HTTPError, urllib.error.URLError):
-            pass
+            raise CloudError(f"파일 요청 실패 ({e.code}): {detail}") from None
+        except urllib.error.URLError as e:
+            raise CloudError(f"Supabase에 연결할 수 없습니다: {e.reason}") from None
+
+    def delete_files(self, paths: list[str]) -> None:
+        by_trip: dict[str, list[str]] = {}
+        for p in filter(None, paths):
+            by_trip.setdefault(p.split("/")[0], []).append(p)
+        for trip, lst in by_trip.items():
+            try:
+                self.files_fn(action="delete", trip=trip, paths=lst, owner_key=self.owner_key)
+            except CloudError:
+                pass
+
+    def doc_url(self, trip: str, path: str) -> str:
+        """비공개 저장소의 바우처 원본을 내려받을 1시간짜리 주소."""
+        url = (self.files_fn(action="sign", trip=trip, paths=[path]).get("urls") or {}).get(path)
+        if not url:
+            raise CloudError("바우처 파일 주소를 받지 못했어요")
+        return url

@@ -4,7 +4,7 @@
  * - 사진(내 저장소·위키미디어)·글꼴: 저장본 먼저 → 없으면 받아서 저장 (본 사진은 오프라인에서도 보임)
  * - 여행 데이터(Supabase 함수 호출)는 POST라 여기서 다루지 않고 js/offline.js가 저장한다
  */
-const SHELL = "shell-2611240316";
+const SHELL = "shell-2612040150";
 const MEDIA = "media-v1";
 const MEDIA_MAX = 800; // 사진 저장 최대 개수 (넘으면 오래된 것부터 지움)
 
@@ -31,8 +31,10 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// 바우처 원본(비공개 저장소)은 1시간짜리 주소(?token=)로 열린다 → 주소의 token은 빼고 저장해서 오프라인·재발급 뒤에도 같은 파일로
+const isSigned = (url) => url.pathname.includes("/storage/v1/object/sign/");
 const isMedia = (url) =>
-  url.pathname.includes("/storage/v1/object/public/") || url.hostname.endsWith("wikimedia.org") || url.hostname.endsWith("wikipedia.org");
+  url.pathname.includes("/storage/v1/object/public/") || isSigned(url) || url.hostname.endsWith("wikimedia.org") || url.hostname.endsWith("wikipedia.org");
 const isFont = (url) => url.hostname === "cdn.jsdelivr.net" || url.hostname.endsWith("gstatic.com") || url.hostname.endsWith("googleapis.com");
 
 self.addEventListener("fetch", (e) => {
@@ -41,7 +43,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin === location.origin) return e.respondWith(networkFirst(req));
-  if (isMedia(url) && !url.pathname.includes("/w/api.php")) return e.respondWith(cacheFirst(req, MEDIA, true));
+  if (isMedia(url) && !url.pathname.includes("/w/api.php")) return e.respondWith(cacheFirst(req, MEDIA, true, isSigned(url)));
   if (isFont(url)) return e.respondWith(cacheFirst(req, SHELL, false));
 });
 
@@ -115,9 +117,9 @@ async function networkFirst(req) {
   return fromNet; // 저장본도 없으면 끝까지 기다림
 }
 
-async function cacheFirst(req, name, trim) {
+async function cacheFirst(req, name, trim, ignoreSearch = false) {
   const cache = await caches.open(name);
-  const hit = await cache.match(req);
+  const hit = await cache.match(req, { ignoreSearch });
   if (hit) return hit;
   try {
     const res = await fetch(req);

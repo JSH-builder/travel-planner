@@ -115,7 +115,7 @@
 ## 처음 설정 (소유자, 한 번만)
 
 1. **설치**: `설치.bat` 더블클릭 → 터미널에서 `claude` 실행해 Claude 구독 계정으로 로그인
-2. **Supabase**: 가입 → New project (지역 Seoul) → **SQL Editor**에 `supabase/schema.sql` 전체 붙여넣고 Run
+2. **Supabase**: 가입 → New project (지역 Seoul) → **SQL Editor**에 `supabase/schema.sql` 전체 붙여넣고 Run → 이어서 `patch_push.sql`, `patch_vouchers.sql`, `patch_lockdown.sql`도 Run → 파일 서버 함수 `supabase/functions/files` 배포 (verify_jwt 끄기)
 3. **연결**: `연결 설정.bat` → Project URL · publishable 키 붙여넣기 → 나오는 **소유자 키** 보관
 4. **웹 올리기**: GitHub 공개 저장소에 올리고 Settings → Pages → `main` / `/docs`
 5. **사용**: `여행계획 작업기 실행.bat` 켜 두기 → 웹 화면에서 소유자 로그인 → ＋ 새 여행 → 🔗 공유 링크를 동행자에게
@@ -189,6 +189,7 @@ GitHub Pages가 파일을 10분까지 캐시해서, 버전 표시 없이 배포�
 | `docs/js/record.js` · `video.js` | 블로그 글 복사·사진 묶음 / 여행 영상 자동 제작 |
 | `docs/js/api.js` · `ui.js` · `wiki.js` · `util.js` | Supabase 호출·업로드 / 시트·뷰어 / 장소 사진 / 공용 |
 | `supabase/schema.sql` | 테이블(여행·항목·사진영상·지출·날짜), 접근 함수, 저장소 정책 |
+| `supabase/patch_lockdown.sql` · `supabase/functions/files` | 보안 잠금: 저장소 목록 조회 차단, 바우처 원본 비공개 저장소, 파일 지우기·바우처 보기 주소·여행 id 재발급 서버 함수 |
 | `travel_planner/worker.py` | 작업기: AI 요청 처리, 영상 확인, v1 변환, 백업 |
 | `travel_planner/youtube.py` · `docs/js/trip-youtube.js` | 유튜브 영상 읽기(제목·설명란·자막) / 링크 넣기·홈 카드 |
 | `travel_planner/enrich.py` | 스팟 사진·정보 모으기 (링크 읽기, 웹 이미지 검색, 사진 저장, Claude 정리) |

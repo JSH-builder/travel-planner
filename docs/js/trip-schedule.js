@@ -1,18 +1,18 @@
 /* 일정 탭 + 고정 일정 편집 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2611240316";
-import { icon } from "./icons.js?v=2611240316";
-import { isMaking, renderRecord } from "./record.js?v=2611240316";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2611240316";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612040150";
+import { icon } from "./icons.js?v=2612040150";
+import { isMaking, renderRecord } from "./record.js?v=2612040150";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612040150";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2611240316";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2611240316";
-import { toMin } from "./geo.js?v=2611240316";
-import { costChip } from "./trip-cost.js?v=2611240316";
-import { voucherChip } from "./trip-voucher.js?v=2611240316";
-import { T, header, reload, schedule } from "./trip.js?v=2611240316";
-import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, spots, trip } from "./trip-shared.js?v=2611240316";
+} from "./util.js?v=2612040150";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612040150";
+import { toMin } from "./geo.js?v=2612040150";
+import { costChip } from "./trip-cost.js?v=2612040150";
+import { voucherChip } from "./trip-voucher.js?v=2612040150";
+import { T, header, reload, schedule } from "./trip.js?v=2612040150";
+import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, spots, trip } from "./trip-shared.js?v=2612040150";
 
 // ---------- 일정 ----------
 export function scheduleTab() {

@@ -1,6 +1,6 @@
 /* Supabase 연결: RPC 호출, 사진·영상 업로드 */
-import * as off from "./offline.js?v=2611240316";
-import { store } from "./util.js?v=2611240316";
+import * as off from "./offline.js?v=2612040150";
+import { store } from "./util.js?v=2612040150";
 
 export const CFG = window.TRAVEL_CONFIG || {};
 export const MAX_VIDEO_MB = 50; // Supabase 무료 플랜 파일 1개 최대 크기
@@ -77,8 +77,51 @@ export const flushOutbox = () => off.flush(send).then((left) => {
 export const ownerKey = () => store("ownerKey");
 export const ownerRpc = (fn, params = {}) => rpc(fn, { p_owner_key: ownerKey(), ...params });
 
-export const fileUrl = (path) =>
-  path ? `${CFG.url}/storage/v1/object/public/photos/${path.split("/").map(encodeURIComponent).join("/")}` : "";
+// ---------- 파일 주소 ----------
+// 사진·영상: 공개 저장소(photos) 주소. 예약·바우처 원본({여행}/docs/...): 비공개 저장소(vault) → 서버 함수가 발급한 1시간짜리 주소
+const FILES_FN = () => `${CFG.url}/functions/v1/files`;
+export const isDocPath = (p) => String(p || "").split("/")[1] === "docs";
+const SIGN_KEY = "off:signed";
+const SIGN_FRESH_MS = 50 * 60 * 1000; // 1시간짜리 주소를 50분마다 새로
+let signed = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(SIGN_KEY) || "{}");
+  } catch {
+    return {};
+  }
+})();
+
+export const fileUrl = (path) => {
+  if (!path) return "";
+  // 오프라인에서는 지난 주소(만료돼도)로 서비스 워커 저장본을 찾는다
+  if (isDocPath(path)) return signed[path]?.url || "";
+  return `${CFG.url}/storage/v1/object/public/photos/${path.split("/").map(encodeURIComponent).join("/")}`;
+};
+
+async function filesFn(body) {
+  const res = await fetch(FILES_FN(), { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "파일 요청 실패");
+  return data;
+}
+
+/** 바우처 원본 보기 주소를 받아 둔다 (없거나 오래된 것만). 새로 받은 게 있으면 true */
+export async function signDocs(tripId, paths) {
+  const now = Date.now();
+  const need = [...new Set(paths.filter(isDocPath))].filter((p) => !signed[p] || now - signed[p].at > SIGN_FRESH_MS);
+  if (!need.length || navigator.onLine === false) return false;
+  try {
+    const { urls = {} } = await filesFn({ action: "sign", trip: tripId, paths: need });
+    if (!Object.keys(urls).length) return false;
+    for (const [p, url] of Object.entries(urls)) signed[p] = { url, at: now };
+    try {
+      localStorage.setItem(SIGN_KEY, JSON.stringify(signed));
+    } catch {}
+    return true;
+  } catch {
+    return false; // 연결 문제 → 지난 주소로 (오프라인 저장본)
+  }
+}
 
 async function compressImage(file, max = 1800, quality = 0.84) {
   if (file.type === "image/gif") return file;
@@ -109,10 +152,11 @@ export async function uploadFile(tripId, file, onProgress, { folder = "", max = 
   const ext = EXT[type];
   if (!ext) throw new Error("지원하지 않는 형식이에요 (사진: JPG·PNG·WEBP·GIF / 영상: MP4·MOV·WEBM / 문서: PDF)");
   const path = `${tripId}/${folder ? `${folder}/` : ""}${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+  const bucket = isDocPath(path) ? "vault" : "photos"; // 예약·바우처 원본은 비공개 저장소
 
   await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${CFG.url}/storage/v1/object/photos/${path}`);
+    xhr.open("POST", `${CFG.url}/storage/v1/object/${bucket}/${path}`);
     Object.entries(headers({ "Content-Type": type })).forEach(([k, v]) => xhr.setRequestHeader(k, v));
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
     xhr.onload = () => {
@@ -129,12 +173,12 @@ export async function uploadFile(tripId, file, onProgress, { folder = "", max = 
   return { path, kind: isVideo ? "video" : isPdf ? "pdf" : "photo", mime: type };
 }
 
+/** 저장소 파일 지우기 (서버 함수: 이미 DB에서 지운, 안 쓰이는 파일만 지워짐). 실패해도 화면 작업은 계속 */
 export async function deleteFiles(paths) {
-  const list = paths.filter(Boolean);
-  if (!list.length) return;
-  await fetch(`${CFG.url}/storage/v1/object/photos`, {
-    method: "DELETE",
-    headers: headers({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ prefixes: list }),
-  }).catch(() => {});
+  const byTrip = {};
+  paths.filter(Boolean).forEach((p) => (byTrip[p.split("/")[0]] ||= []).push(p));
+  const owner = ownerKey();
+  await Promise.all(Object.entries(byTrip).map(([trip, list]) =>
+    filesFn({ action: "delete", trip, paths: list, ...(owner ? { owner_key: owner } : {}) })
+      .catch((e) => console.warn("파일을 지우지 못했어요:", e.message))));
 }

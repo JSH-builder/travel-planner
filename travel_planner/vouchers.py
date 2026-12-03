@@ -47,7 +47,7 @@ def run_once(cloud: Cloud) -> bool:
     files, name = {}, None
     try:
         if v.get("file_path"):
-            url = f"{cloud.url}/storage/v1/object/public/photos/{v['file_path']}"
+            url = cloud.doc_url(v["trip_id"], v["file_path"])  # 비공개 저장소 (서버 함수가 이 여행의 바우처인지 확인)
             with urllib.request.urlopen(url, timeout=60) as r:
                 data = r.read()
             ext = EXT.get(v.get("mime") or "", PurePosixPath(v["file_path"]).suffix or ".jpg")
