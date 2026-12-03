@@ -187,7 +187,8 @@ def run_claude(
         "--max-turns", str(max_searches * 2 + 10),
     ]
     blocked = ["Bash", "Edit", "Write", "NotebookEdit"]
-    allowed = ["Read"] if files else []
+    # Read는 작업 폴더(빈 임시 폴더) 안으로만. 범위 없이 "Read"만 주면 .env 같은 폴더 밖 파일도 읽을 수 있음 (시험으로 확인)
+    allowed = ["Read(./**)"] if files else []
     if web_search:
         allowed += ["WebSearch", "WebFetch"]
     else:
@@ -261,7 +262,21 @@ def run_claude(
     output = result.get("structured_output")
     if output is None:
         raise PlannerError("구조화된 결과를 받지 못했습니다.")
+    # 이중 안전장치: 결과에 비밀값이 섞여 있으면 (문서·웹페이지 속 숨은 지시에 속은 경우) 저장하지 않음
+    dumped = json.dumps(output, ensure_ascii=False)
+    if any(s and s in dumped for s in _secrets()):
+        raise PlannerError("결과에 비밀값이 들어 있어 저장하지 않았습니다 (문서 속 숨은 지시일 수 있어요)")
     return result_model.model_validate(output)
+
+
+def _secrets() -> list[str]:
+    """.env의 비공개 값 (공개용 SUPABASE_URL·SUPABASE_KEY 제외). 값은 비교에만 쓰고 출력하지 않음."""
+    try:
+        from dotenv import dotenv_values
+        env = dotenv_values(Path(__file__).resolve().parent.parent / ".env")
+    except Exception:
+        return []
+    return [v for k, v in env.items() if v and len(v) >= 12 and k not in ("SUPABASE_URL", "SUPABASE_KEY")]
 
 
 __all__ = [
