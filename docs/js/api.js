@@ -1,8 +1,8 @@
 /* Supabase 연결: RPC 호출, 사진·영상 업로드 */
-import * as off from "./offline.js?v=2612040252";
-import { store } from "./util.js?v=2612040252";
-import { accessToken, refresh, signedIn } from "./auth.js?v=2612040252";
-import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612040252";
+import * as off from "./offline.js?v=2612040302";
+import { store } from "./util.js?v=2612040302";
+import { accessToken, refresh, signedIn } from "./auth.js?v=2612040302";
+import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612040302";
 
 export const CFG = window.TRAVEL_CONFIG || {};
 export const MAX_VIDEO_MB = 50; // Supabase 저장소 한도 (사진·영상은 이제 구글 드라이브라 바우처 등에만 해당)
@@ -11,7 +11,11 @@ function headers(extra = {}) {
   const h = { apikey: CFG.key, ...extra };
   const t = accessToken(); // 구글 로그인한 경우: 허락된 계정인지 서버가 이 토큰으로 확인
   if (t) h.Authorization = `Bearer ${t}`;
-  else if (!String(CFG.key).startsWith("sb_")) h.Authorization = `Bearer ${CFG.key}`;
+  else {
+    if (!String(CFG.key).startsWith("sb_")) h.Authorization = `Bearer ${CFG.key}`;
+    const k = store("ownerKey");
+    if (k) h["x-owner-key"] = k; // 구글 로그인 대신 소유자 키로 로그인한 기기 (DB 잠금이 이 머리글로 확인)
+  }
   return h;
 }
 
@@ -107,7 +111,9 @@ export const fileUrl = (path) => {
 };
 
 async function filesFn(body) {
-  const res = await fetch(FILES_FN(), { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
+  const k = !accessToken() && store("ownerKey");
+  const res = await fetch(FILES_FN(), { method: "POST", headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify(k ? { owner_key: k, ...body } : body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "파일 요청 실패");
   return data;
