@@ -1,27 +1,27 @@
 /* 여행 화면 핵심: 진입·새로고침·전체 틀·클릭 처리 (화면별 내용은 trip-*.js) */
-import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612040206";
-import { prefetchImages } from "./offline.js?v=2612040206";
-import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612040206";
-import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612040206";
-import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612040206";
-import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612040206";
-import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612040206";
-import { icon } from "./icons.js?v=2612040206";
-import { isMaking, renderRecord } from "./record.js?v=2612040206";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612040206";
+import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612040252";
+import { prefetchImages } from "./offline.js?v=2612040252";
+import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612040252";
+import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612040252";
+import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612040252";
+import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612040252";
+import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612040252";
+import { icon } from "./icons.js?v=2612040252";
+import { isMaking, renderRecord } from "./record.js?v=2612040252";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612040252";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612040206";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612040206";
-import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612040206";
-import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612040206";
-import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612040206";
-import { fillCommons, overview } from "./trip-overview.js?v=2612040206";
-import { openPrepEdit, prep } from "./trip-prep.js?v=2612040206";
-import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612040206";
-import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612040206";
-import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612040206";
+} from "./util.js?v=2612040252";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612040252";
+import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612040252";
+import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612040252";
+import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612040252";
+import { fillCommons, overview } from "./trip-overview.js?v=2612040252";
+import { openPrepEdit, prep } from "./trip-prep.js?v=2612040252";
+import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612040252";
+import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612040252";
+import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612040252";
 
 export const $app = document.getElementById("app");
 export const TABS = [
@@ -60,6 +60,7 @@ export async function openTrip(id, tab = "overview", sub = "") {
   remember(id, data.trip.title);
   await signDocs(id, docPaths(data)); // 바우처 원본(비공개)의 보기 주소
   T = { id, data, tab: tab || store(`tab:${id}`) || "overview", sub, filter: store("spotFilter") || "all", pending: null };
+  rpc("trip_rev", { p_trip: id }).then((r) => T && T.id === id && (T.rev ||= r)).catch(() => {});
   render();
   schedule();
   if (!busy()) syncTodosOnOpen();
@@ -107,9 +108,17 @@ export async function poll() {
   if (!T) return;
   if (!document.hidden) {
     try {
+      // 먼저 32자 지문만 받아 보고, 바뀌었을 때만 전체(약 0.5MB)를 받는다 (무료 데이터 전송량 절약)
+      const rev = await rpc("trip_rev", { p_trip: T.id }).catch(() => null);
+      if (!T) return;
+      if (rev && rev === T.rev) {
+        ensureSigned();
+        return schedule();
+      }
       const data = await rpc("get_trip", { p_trip: T.id });
       if (!T) return;
       if (!data) return (location.hash = "#/");
+      T.rev = rev;
       if (JSON.stringify(data) !== JSON.stringify(T.data)) {
         // 열린 스팟 상세는 사진·정보가 새로 채워졌을 때만 바로 다시 그린다 (읽는 중에 화면이 흔들리지 않게)
         const live = sheetIsOpen() && (T.liveItem || T.liveKey) && !editing();
@@ -136,8 +145,9 @@ export function apply(data) {
 }
 
 export async function reload() {
-  const data = await rpc("get_trip", { p_trip: T.id });
+  const [data, rev] = await Promise.all([rpc("get_trip", { p_trip: T.id }), rpc("trip_rev", { p_trip: T.id }).catch(() => null)]);
   if (!T || !data) return;
+  T.rev = rev; // 방금 받은 것과 같은 지문 → 다음 확인 때 또 받지 않게
   if (editing()) T.pending = data;
   else apply(data);
   T.afterReload?.();

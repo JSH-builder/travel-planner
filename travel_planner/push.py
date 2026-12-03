@@ -127,6 +127,7 @@ class Pusher:
     def __init__(self, cloud: Cloud, private_key: str, log):
         self.cloud, self.key, self.log = cloud, private_key, log
         self.sent = self._load()
+        self.cache: dict[str, tuple[str, dict]] = {}  # 여행별 (지문, 데이터)
 
     def _load(self) -> dict:
         try:
@@ -171,7 +172,11 @@ class Pusher:
         for sub in subs:
             tid = sub["trip_id"]
             if tid not in trips:
-                trips[tid] = self.cloud.rpc("get_trip", p_trip=tid) or {}
+                # 32자 지문만 먼저 확인하고, 바뀌었을 때만 전체(약 0.5MB)를 받는다 (예전엔 30초마다 전체 → 무료 전송량 초과)
+                rev = self.cloud.rpc("trip_rev", p_trip=tid)
+                if tid not in self.cache or self.cache[tid][0] != rev:
+                    self.cache[tid] = (rev, self.cloud.rpc("get_trip", p_trip=tid) or {})
+                trips[tid] = self.cache[tid][1]
             data = trips[tid]
             if not data.get("trip"):
                 continue

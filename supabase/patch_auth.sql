@@ -160,3 +160,11 @@ end $$;
 grant execute on function public._gate() to anon, authenticated;
 -- 켜기:  alter role authenticator set pgrst.db_pre_request to 'public._gate'; notify pgrst, 'reload config';
 -- 끄기:  alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';
+
+-- ---------- 바뀌었는지만 확인하는 지문 (2026-12-04) ----------
+-- 화면(9초마다)·작업기(30초마다)가 여행 전체(약 0.5MB)를 계속 받아 무료 전송량(월 5GB)을 넘겼음 → 32자 지문으로 확인 후 바뀌었을 때만 전체
+create or replace function public.trip_rev(p_trip uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select md5(coalesce(public.get_trip(p_trip)::text, ''));
+$$;
+grant execute on function public.trip_rev(uuid) to anon, authenticated;
