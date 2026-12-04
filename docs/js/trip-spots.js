@@ -1,17 +1,17 @@
 /* 스팟 탭 + 스팟 상세(사진·정보)·추가·추천 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041424";
-import { icon } from "./icons.js?v=2612041424";
-import { isMaking, renderRecord } from "./record.js?v=2612041424";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041424";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041819";
+import { icon } from "./icons.js?v=2612041819";
+import { isMaking, renderRecord } from "./record.js?v=2612041819";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041819";
 import {
   $, $$, CATS, SPOT_KEYS, bindProfile, dateRange, dayLabel, profileFields, readProfile, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041424";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041424";
-import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612041424";
-import { T, busy, reload } from "./trip.js?v=2612041424";
-import { checkBtn } from "./trip-schedule.js?v=2612041424";
-import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs } from "./trip-shared.js?v=2612041424";
+} from "./util.js?v=2612041819";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041819";
+import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612041819";
+import { T, busy, reload } from "./trip.js?v=2612041819";
+import { checkBtn } from "./trip-schedule.js?v=2612041819";
+import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs } from "./trip-shared.js?v=2612041819";
 
 // ---------- 스팟 ----------
 export function spotsTab() {
@@ -25,7 +25,8 @@ export function spotsTab() {
   if (ytOnly) list = all.filter(fromYoutube);
   if (T.filter === "todo") list = list.filter((i) => !i.done);
   if (T.filter === "done") list = list.filter((i) => i.done);
-  const label = cat ? CATS[cat].label : "스팟";
+  const wish = T.data.trip.kind === "life"; // 일상 보관함의 '찜' (가고 싶은 곳)
+  const label = cat ? CATS[cat].label : wish ? "가고 싶은 곳" : T.data.trip.kind === "date" ? "갈 곳" : "스팟";
 
   return `
     <div class="spots-hd">
@@ -40,7 +41,7 @@ export function spotsTab() {
       ${ytN ? `<button class="chip-btn yt-chip ${ytOnly ? "on" : ""}" data-act="go-cat" data-cat="youtube">${icon("play", 15)} 유튜브 ${ytN}</button>` : ""}
       ${SPOT_KEYS.map((k) => `<button class="chip-btn ${cat === k ? "on" : ""}" data-act="go-cat" data-cat="${k}" style="--cat:${CATS[k].color}">
         ${icon(CATS[k].ic, 16)} ${CATS[k].label}</button>`).join("")}
-      ${all.some((i) => !i.day_date) ? `<button class="chip-btn ${undatedOnly ? "on" : ""}" data-act="go-cat" data-cat="undated">날짜 미정</button>` : ""}
+      ${!wish && all.some((i) => !i.day_date) ? `<button class="chip-btn ${undatedOnly ? "on" : ""}" data-act="go-cat" data-cat="undated">날짜 미정</button>` : ""}
     </div>
     <div class="toolbar">
       <div class="seg">${[["all", "전체"], ["todo", "가 볼 곳"], ["done", "다녀온 곳"]].map(([k, l]) =>
@@ -264,9 +265,11 @@ export function openSpot(id) {
         <button class="btn grow ${i.done ? "btn-accent" : "btn-ink"}" data-act="visit" data-id="${id}">${icon("check", 18)} ${i.done ? "다녀왔어요" : "방문 체크"}</button>
         <button class="btn btn-line" data-act="upload" data-item="${id}" aria-label="사진·영상 올리기">${icon("camera", 18)} 올리기</button>
       </div>
+      ${t.kind === "life" ? `<button class="plan-cta" data-act="copy-to" data-id="${id}">
+        ${icon("heart", 18)}<span><b>데이트·여행에 담기</b><small>다가오는 데이트나 여행의 '갈 곳'으로 복사해요</small></span>${icon("next", 16)}</button>` : `
       <button class="plan-cta" data-act="plan" data-id="${id}">
         ${icon("calendar", 18)}<span>${i.day_date ? `<b>${esc(dayLabel(i.day_date))}${i.time ? ` ${esc(i.time)}` : ""}</b><small>일정 바꾸기 · 시간 추천</small>`
-          : `<b>일정에 넣기</b><small>날짜만 고르면 빈 시간·동선으로 시간을 추천해요</small>`}</span>${icon("next", 16)}</button>
+          : `<b>일정에 넣기</b><small>날짜만 고르면 빈 시간·동선으로 시간을 추천해요</small>`}</span>${icon("next", 16)}</button>`}
       ${i.day_date ? `<div class="cost-row"><span>${icon("wallet", 16)} 이 일정 비용</span>${costChip(i)}</div>
         <button class="link danger-link" data-act="unplan" data-id="${id}">${icon("x", 14)} 일정에서 빼기</button>` : ""}
       ${i.done ? `<p class="hint center">${esc(stamp(i.done_at))} · ${esc(i.done_by || "")} 기록</p>` : ""}

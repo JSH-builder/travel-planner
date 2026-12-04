@@ -1,19 +1,19 @@
 /* 일정 탭 + 고정 일정 편집 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041424";
-import { isLocked, offerFollow } from "./trip-shift.js?v=2612041424";
-import { icon } from "./icons.js?v=2612041424";
-import { isMaking, renderRecord } from "./record.js?v=2612041424";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041424";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041819";
+import { isLocked, offerFollow } from "./trip-shift.js?v=2612041819";
+import { icon } from "./icons.js?v=2612041819";
+import { isMaking, renderRecord } from "./record.js?v=2612041819";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041819";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041424";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041424";
-import { toMin } from "./geo.js?v=2612041424";
-import { costChip } from "./trip-cost.js?v=2612041424";
-import { voucherChip } from "./trip-voucher.js?v=2612041424";
-import { T, header, reload, schedule } from "./trip.js?v=2612041424";
-import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612041424";
+} from "./util.js?v=2612041819";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041819";
+import { toMin } from "./geo.js?v=2612041819";
+import { costChip } from "./trip-cost.js?v=2612041819";
+import { voucherChip } from "./trip-voucher.js?v=2612041819";
+import { T, header, reload, schedule } from "./trip.js?v=2612041819";
+import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612041819";
 
 // ---------- 일정 ----------
 export function scheduleTab() {
@@ -35,13 +35,14 @@ export function scheduleTab() {
   const vs = T.data.vouchers || [];
   const vRead = vs.filter((v) => v.status === "pending" || v.status === "working").length;
   const vTodo = vs.filter((v) => v.status === "done" && !v.item_id).length;
+  const date = T.data.trip.kind === "date"; // 데이트(하루): 작업기 상태·바우처·날짜 띠는 숨김
   return `
     <div data-push hidden></div>
-    <div data-worker hidden></div>
-    <button class="voucher-bar" data-act="voucher-box">${icon("ticket", 18)}
+    ${date ? "" : `<div data-worker hidden></div>`}
+    ${date && !vs.length ? "" : `<button class="voucher-bar" data-act="voucher-box">${icon("ticket", 18)}
       <span><b>예약·바우처 ${vs.length ? vs.length : ""}</b><small>${vRead ? `${vRead}개 읽는 중` : vTodo ? `${vTodo}개 확인하고 일정에 넣기` : "항공권·숙소 메일·입장권·QR 넣기"}</small></span>
-      ${vRead ? `<span class="mini-spin"></span>` : vTodo ? `<span class="dot-badge">${vTodo}</span>` : icon("plus", 18)}</button>
-    <div class="date-strip" role="tablist">${ds.map((d, i) => `<button class="date-chip ${d === today ? "today" : ""} ${d < today && ph.kind === "during" ? "past" : ""}"
+      ${vRead ? `<span class="mini-spin"></span>` : vTodo ? `<span class="dot-badge">${vTodo}</span>` : icon("plus", 18)}</button>`}
+    <div class="date-strip" ${date ? "hidden" : ""} role="tablist">${ds.map((d, i) => `<button class="date-chip ${d === today ? "today" : ""} ${d < today && ph.kind === "during" ? "past" : ""}"
       data-act="day-jump" data-day="${d}"><small>${wdEn(d)}</small><b>${Number(d.slice(8))}</b><small>DAY ${i + 1}</small></button>`).join("")}</div>
     ${order.map((d) => dayBlock(d, ds.indexOf(d), d === today)).join("")}
     ${past.length ? `<details class="past-days"><summary>지난 날 ${past.length}일 ${icon("next", 16)}</summary>

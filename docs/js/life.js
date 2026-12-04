@@ -1,0 +1,347 @@
+/* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
+import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612041819";
+import { icon } from "./icons.js?v=2612041819";
+import { askName, closeSheet, isInstalled, openSheet } from "./ui.js?v=2612041819";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612041819";
+import { T, reload } from "./trip.js?v=2612041819";
+import { pickAndUpload } from "./trip-album.js?v=2612041819";
+import { thumbTile } from "./trip-schedule.js?v=2612041819";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041819";
+
+const $app = document.getElementById("app");
+const DAY = 86400000;
+const parse = (s) => new Date(`${s}T00:00:00`);
+const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+const addDays = (s, n) => iso(new Date(parse(s).getTime() + n * DAY));
+const diff = (a, b) => Math.round((parse(b) - parse(a)) / DAY);
+
+export const lifeId = () => store("lifeId");
+
+// ---------- 날짜 계산: 사귄 날 = 1일 ----------
+export const dayN = (since, today = todayISO()) => diff(since, today) + 1;
+
+/** 다가오는 기념일 (오늘 포함): 100일 단위 · 주년 · 직접 넣은 기념일(해마다) */
+export function upcoming(us, annivs = [], today = todayISO(), limit = 4) {
+  const ev = [];
+  if (us?.since) {
+    const n = dayN(us.since, today);
+    for (let k = Math.max(100, Math.ceil(n / 100) * 100), c = 0; c < 3; k += 100, c++) ev.push({ name: `${k}일`, date: addDays(us.since, k - 1), big: k % 1000 === 0 });
+    const y0 = Number(us.since.slice(0, 4));
+    for (let y = Number(today.slice(0, 4)); y <= Number(today.slice(0, 4)) + 1; y++) {
+      const date = `${y}${us.since.slice(4)}`;
+      if (y > y0 && date >= today) ev.push({ name: `${y - y0}주년`, date, big: true });
+    }
+  }
+  for (const a of annivs) {
+    for (const y of [Number(today.slice(0, 4)), Number(today.slice(0, 4)) + 1]) {
+      const date = `${y}${a.day_date.slice(4)}`;
+      if (date >= today) {
+        ev.push({ name: a.name, date, id: a.id });
+        break;
+      }
+    }
+  }
+  return ev.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, limit)
+    .map((e) => ({ ...e, left: diff(today, e.date) }));
+}
+const dLabel = (n) => (n === 0 ? "오늘" : `D-${n}`);
+
+// ---------- 위쪽 전환: 🏠 · 여행 · 데이트 · 일상 ----------
+export function kindNav(cur) {
+  const life = lifeId();
+  const tabs = [["trips", "plane", "여행", "#/trips"], ["dates", "heart", "데이트", "#/dates"], ["life", "sun", "일상", life ? `#/trip/${life}/feed` : "#/life"]];
+  return `<nav class="kind-nav" aria-label="종류 바꾸기"><a class="kind-home" href="#/" aria-label="처음 화면">${icon("home", 19)}</a>
+    ${tabs.map(([k, ic, label, href]) => `<a class="${k === cur ? "on" : ""}" href="${href}" aria-current="${k === cur}">${icon(ic, 16)} ${label}</a>`).join("")}</nav>`;
+}
+
+// ---------- 시작 화면 ----------
+export async function hub() {
+  $app.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
+  let h;
+  try {
+    h = await rpc("life_home", { p_today: todayISO() });
+    store("lifeId", h.life);
+    store("hubCache", JSON.stringify(h));
+  } catch (e) {
+    try {
+      h = JSON.parse(store("hubCache") || "null");
+    } catch {}
+    if (!h) {
+      $app.innerHTML = `<div class="page"><div class="empty"><p>${esc(e.message)}</p><a class="btn btn-ink" href="#/login">로그인</a></div></div>`;
+      return;
+    }
+  }
+  const us = h.us || {};
+  const today = todayISO();
+  const next = upcoming(us, h.annivs, today, 1)[0];
+  const names = us.a && us.b ? `${esc(us.a)} <span class="heart">${icon("heart", 18)}</span> ${esc(us.b)}` : "우리 둘의 노트";
+  const mem = h.memories || [];
+  const years = [...new Set(mem.map((m) => Number(today.slice(0, 4)) - Number(m.day_date.slice(0, 4))))];
+  const nt = h.next_trip;
+  const ntLeft = nt?.start_date ? diff(today, nt.start_date) : null;
+  const ld = h.last_date;
+  const lp = h.last_post;
+  const bg = (p) => (p ? `style="background-image:url('${esc(fileUrl(p))}')"` : "");
+
+  $app.innerHTML = `<div class="page hub">
+    <header class="page-head"><div class="grow"><p class="eyebrow">OUR STORY</p><h1 class="display sm hub-title">${names}</h1></div>
+      ${isInstalled() ? "" : `<button class="icon-btn" data-install-guide aria-label="홈 화면에 앱으로 추가">${icon("download", 22)}</button>`}
+      <a class="icon-btn" href="#/login" aria-label="계정">${icon("user", 22)}</a></header>
+
+    <a class="dday-card" href="#/trip/${esc(h.life)}/us">
+      ${us.since ? `<span class="dday-n">${dayN(us.since, today).toLocaleString("ko-KR")}<small>일째</small></span>
+        <span class="dday-sub">${esc(us.since.replaceAll("-", "."))}부터${next ? ` · <b>${esc(next.name)}</b> ${dLabel(next.left)} (${md(next.date)})` : ""}</span>`
+        : `<span class="dday-sub">${icon("heart", 16)} 사귄 날을 넣으면 D-day와 100일·주년·생일을 챙겨 드려요</span>`}
+      ${icon("next", 18)}</a>
+
+    ${mem.length ? `<section class="memory"><p class="eyebrow">ON THIS DAY</p><h2>그날의 기억 <small class="muted">${years.map((y) => `${y}년 전`).join(" · ")} 오늘</small></h2>
+      <div class="memory-row">${mem.slice(0, 12).map((m) => `<a class="memory-cell" href="#/trip/${esc(m.trip)}/album" title="${esc(m.title)}">
+        ${m.kind === "video" ? `<video src="${esc(fileUrl(m.path))}#t=0.1" preload="metadata" muted playsinline></video>` : `<img src="${esc(fileUrl(m.path))}" alt="" loading="lazy">`}
+        <span>${esc(m.day_date.slice(0, 4))} · ${esc(m.title)}</span></a>`).join("")}</div></section>` : ""}
+
+    <p class="eyebrow hub-ask">어디로 들어갈까요?</p>
+    <div class="hub-cards">
+      <a class="hub-card k-trip" href="#/trips">
+        <span class="hub-ic">${icon("plane", 26)}</span><span class="hub-tx"><b>여행</b>
+        <small>${nt ? `${esc(nt.title)} · ${ntLeft > 0 ? `D-${ntLeft}` : "여행 중"}` : `${h.trips}개의 여행`}</small></span>${icon("next", 18)}</a>
+      <a class="hub-card k-date ${ld?.cover ? "has-img" : ""}" href="#/dates" ${bg(ld?.cover)}>
+        <span class="hub-ic">${icon("heart", 26)}</span><span class="hub-tx"><b>데이트</b>
+        <small>${ld ? `${ld.start_date > today ? "다음" : "최근"} ${md(ld.start_date)} ${esc(ld.title)} · 모두 ${h.dates}번` : "첫 데이트를 기록해 보세요"}</small></span>${icon("next", 18)}</a>
+      <a class="hub-card k-life ${lp?.cover ? "has-img" : ""}" href="#/trip/${esc(h.life)}/feed" ${bg(lp?.cover)}>
+        <span class="hub-ic">${icon("sun", 26)}</span><span class="hub-tx"><b>일상</b>
+        <small>${lp ? `${lp.day_date === today ? "오늘" : md(lp.day_date)} ${esc(lp.by || "")} · ${esc(lp.note || "사진")}` : "사진 한 장, 한 줄로 오늘을 남겨요"}</small></span>${icon("next", 18)}</a>
+    </div>
+    <a class="wish-link" href="#/trip/${esc(h.life)}/spots">${icon("star", 18)}<span class="grow">가고 싶은 곳 <b>${h.wish}</b></span>
+      <small class="muted">데이트·여행에 바로 담기</small>${icon("next", 16)}</a>
+  </div>`;
+}
+
+/** 일상 보관함 id가 아직 없을 때 (#/life) */
+export async function openLife(tab = "feed") {
+  try {
+    const h = await rpc("life_home", { p_today: todayISO() });
+    store("lifeId", h.life);
+    location.replace(`#/trip/${h.life}/${tab}`);
+  } catch (e) {
+    toast(e.message);
+    location.hash = "#/";
+  }
+}
+
+// ---------- 데이트 목록 ----------
+export function datesPage(list) {
+  const dates = list.filter((t) => t.kind === "date").sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
+  const byMonth = {};
+  dates.forEach((t) => (byMonth[(t.start_date || "").slice(0, 7)] ||= []).push(t));
+  const today = todayISO();
+  const card = (t) => {
+    const cover = t.cover_path ? fileUrl(t.cover_path) : "";
+    const left = t.start_date ? diff(today, t.start_date) : null;
+    return `<a class="date-card" href="#/trip/${esc(t.id)}/schedule">
+      <span class="date-img ${cover ? "has-img" : ""}" ${cover ? `style="background-image:url('${esc(cover)}')"` : ""}>${cover ? "" : icon("heart", 22)}</span>
+      <span class="grow"><small class="eyebrow">${t.start_date ? esc(dayLabel(t.start_date)) : "날짜 미정"}${left > 0 ? ` · D-${left}` : left === 0 ? " · 오늘" : ""}</small>
+        <b>${esc(t.title)}</b><small class="muted">${[t.destination, t.spots ? `${t.spots}곳` : "", t.media ? `사진 ${t.media}` : ""].filter(Boolean).map(esc).join(" · ")}</small></span>
+      ${icon("next", 16)}</a>`;
+  };
+  $app.innerHTML = `<div class="page home">
+    ${kindNav("dates")}
+    <header class="page-head"><div class="grow"><p class="eyebrow">OUR DATES</p><h1 class="display sm">데이트 <span class="count">${dates.length}</span></h1></div></header>
+    ${dates.length ? Object.keys(byMonth).map((k) => `<section class="sec"><h3 class="month-hd">${k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : "날짜 미정"}</h3>
+      <div class="date-list">${byMonth[k].map(card).join("")}</div></section>`).join("")
+      : `<div class="empty"><p class="eyebrow">FIRST DATE</p><h2>데이트 한 번 = 카드 한 장</h2><p class="muted">간 곳 순서, 사진, 쓴 돈, 한 줄 메모를 모아 둬요.</p></div>`}
+  </div>
+  <button class="fab wide" data-new-date>${icon("plus", 20)} 새 데이트</button>`;
+  $("[data-new-date]").addEventListener("click", openNewDate);
+}
+
+export function openNewDate() {
+  const s = openSheet(`<p class="eyebrow">NEW DATE</p><h2 class="sheet-title">어떤 데이트예요?</h2>
+    <form class="stack" data-date-new>
+      <div class="field"><label>날짜</label><input class="input" type="date" name="start_date" value="${todayISO()}" required></div>
+      <input class="input input-lg" name="title" maxlength="120" placeholder="예: 성수동 데이트" required aria-label="데이트 이름">
+      <div class="field"><label>동네 <small class="muted">선택</small></label><input class="input" name="destination" maxlength="120" placeholder="예: 성수, 한남"></div>
+      <button class="btn btn-ink btn-block" type="submit">만들기</button>
+    </form>`);
+  $("[data-date-new]", s.el).addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    f.querySelector("button").disabled = true;
+    try {
+      const id = await ownerRpc("create_trip", { p_trip: { kind: "date", title: f.title.value, destination: f.destination.value, start_date: f.start_date.value }, p_ai: false });
+      s.close(true);
+      location.hash = `#/trip/${id}/schedule`;
+    } catch (err) {
+      toast(err.message);
+      f.querySelector("button").disabled = false;
+    }
+  });
+}
+
+// ---------- 일상 피드 (일상 보관함 안의 탭) ----------
+const posts = () => T.data.items.filter((i) => i.category === "post")
+  // 사진을 고르다 취소한 빈 글은 숨김 (방금 쓴 건 사진이 올라오는 중일 수 있어 잠깐 보여 줌)
+  .filter((p) => p.note || mediaOf(p.id).length || Date.now() - new Date(p.created_at) < 20 * 60000)
+  .sort((a, b) => (b.day_date || "").localeCompare(a.day_date || "") || b.created_at.localeCompare(a.created_at));
+
+export function feedTab() {
+  const list = posts();
+  let last = "";
+  return `<div class="spots-hd"><p class="eyebrow">OUR DAYS</p><h1>일상 <span class="count">${list.length}</span></h1>
+      <p class="muted">사진 한 장, 한 줄이면 충분해요. 원본은 내 구글 드라이브에 저장돼요.</p></div>
+    <button class="upload-bar" data-act="post-new">${icon("pen", 20)}<span><b>오늘 기록하기</b><small>사진·영상 + 한 줄 · 둘 다 볼 수 있어요</small></span></button>
+    ${list.length ? list.map((p) => {
+      const hd = p.day_date !== last ? `<h3 class="month-hd">${p.day_date === todayISO() ? "오늘" : esc(dayLabel(p.day_date))}</h3>` : "";
+      last = p.day_date;
+      return hd + postCard(p);
+    }).join("") : `<div class="empty"><p class="eyebrow">FIRST POST</p><h2>첫 기록을 남겨 보세요</h2></div>`}`;
+}
+
+function postCard(p) {
+  const media = mediaOf(p.id);
+  const more = media.length - 4;
+  return `<article class="post">
+    <header class="post-hd"><span class="avatar">${esc((p.created_by || "?").slice(0, 1))}</span>
+      <span class="grow"><b>${esc(p.created_by || "")}</b><small class="muted">${esc(timeAgo(p.created_at))}</small></span>
+      <button class="icon-btn" data-act="post-edit" data-id="${esc(p.id)}" aria-label="고치기">${icon("more", 20)}</button></header>
+    ${media.length ? `<div class="post-grid n${Math.min(media.length, 4)}">${media.slice(0, 4).map((m, k) =>
+      `<div class="post-cell">${thumbTile(m)}${k === 3 && more > 0 ? `<span class="post-more">+${more}</span>` : ""}</div>`).join("")}</div>`
+      : p.note ? "" : `<p class="hint">${icon("upload", 14)} 사진이 올라가는 중이에요</p>`}
+    ${p.note ? `<p class="post-text">${linkify(p.note)}</p>` : ""}
+  </article>`;
+}
+
+export async function openPost(id) {
+  const p = id ? itemById(id) : null;
+  const pid = id || crypto.randomUUID();
+  const by = p?.created_by || (await askName());
+  const s = openSheet(`<p class="eyebrow">${id ? "EDIT" : "TODAY"}</p><h2 class="sheet-title">${id ? "기록 고치기" : "오늘 기록하기"}</h2>
+    <form class="stack" data-post>
+      <textarea class="input" name="note" rows="4" maxlength="2000" placeholder="오늘 어땠어요?">${esc(p?.note || "")}</textarea>
+      <div class="field"><label>날짜</label><input class="input" type="date" name="day" value="${esc(p?.day_date || todayISO())}" required></div>
+      <div class="btn-row">
+        <button class="btn btn-ink grow" type="button" data-post-photo>${icon("camera", 18)} ${id ? "사진 더 올리기" : "사진·영상 고르기"}</button>
+        <button class="btn btn-line" type="submit">${id ? "저장" : "글만 올리기"}</button>
+      </div>
+      ${id ? `<button class="btn btn-block btn-ghost danger" type="button" data-post-del>${icon("trash", 16)} 이 기록 삭제</button>` : ""}
+    </form>`, { onClose: closed });
+  const f = $("[data-post]", s.el);
+  setTimeout(() => !id && f.note.focus(), 250);
+  const save = () => rpc("save_post", { p_trip: T.id, p_id: pid, p_day: f.day.value, p_note: f.note.value.trim(), p_by: by });
+  // 사진 고르기: 글을 먼저 저장 요청하고, 같은 손가락 동작 안에서 고르기 창을 연다 (브라우저가 막지 않게)
+  $("[data-post-photo]", s.el).addEventListener("click", () => {
+    const saving = save().catch((e) => toast(e.message));
+    pickAndUpload({ itemId: pid, day: f.day.value });
+    s.close(true);
+    saving.then(() => reload());
+  });
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!f.note.value.trim() && !mediaOf(pid).length) return toast("한 줄이라도 적어 주세요");
+    try {
+      await save();
+      s.close(true);
+      toast(id ? "고쳤어요" : "올렸어요");
+      await reload();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+  $("[data-post-del]", s.el)?.addEventListener("click", async () => {
+    if (!confirm("이 기록을 삭제할까요? (사진·영상은 일상 앨범에 남아요)")) return;
+    s.close(true);
+    await act(() => rpc("delete_item", { p_trip: T.id, p_item: pid }), "삭제했어요");
+  });
+}
+
+// ---------- 우리: D-day · 기념일 ----------
+export function usTab() {
+  const us = trip().summary?.us || {};
+  const annivs = T.data.items.filter((i) => i.category === "anniv" && i.day_date).sort((a, b) => a.day_date.slice(5).localeCompare(b.day_date.slice(5)));
+  const today = todayISO();
+  const ev = upcoming(us, annivs, today, 8);
+  return `<div class="spots-hd"><p class="eyebrow">US</p><h1>우리</h1>
+      ${us.since ? `<p class="dday-big">${dayN(us.since, today).toLocaleString("ko-KR")}<small>일째</small></p>` : `<p class="muted">처음 사귄 날을 넣어 주세요. 그날이 1일이에요.</p>`}</div>
+    <form class="stack acct-sec" data-us>
+      <div class="field"><label>사귄 날</label><input class="input" type="date" name="since" value="${esc(us.since || "")}" required></div>
+      <div class="grid2">
+        <div class="field"><label>나</label><input class="input" name="a" maxlength="20" value="${esc(us.a || "")}" placeholder="이름"></div>
+        <div class="field"><label>너</label><input class="input" name="b" maxlength="20" value="${esc(us.b || "")}" placeholder="이름"></div>
+      </div>
+      <button class="btn btn-ink btn-block" type="submit">저장</button>
+    </form>
+
+    ${ev.length ? `<section class="sec"><h3 class="month-hd">다가오는 날</h3><ul class="list ev-list">${ev.map((e) =>
+      `<li><span class="ev-d ${e.left === 0 ? "today" : ""}">${dLabel(e.left)}</span><span class="grow"><b>${esc(e.name)}</b><small class="muted">${esc(dayLabel(e.date))}${e.date.slice(0, 4) !== today.slice(0, 4) ? ` · ${e.date.slice(0, 4)}` : ""}</small></span></li>`).join("")}</ul>
+      <p class="hint">${icon("bell", 14)} 알림을 켜 둔 휴대폰에는 전날 밤 9시에 알려 드려요.</p></section>` : ""}
+
+    <section class="sec"><h3 class="month-hd">생일 · 기념일 <small class="muted">해마다 같은 날</small></h3>
+      <ul class="list">${annivs.map((a) => `<li><span class="grow"><b>${esc(a.name)}</b><small class="muted">${esc(md(a.day_date))}</small></span>
+        <button class="chip-btn sm" data-act="anniv-del" data-id="${esc(a.id)}">빼기</button></li>`).join("") || `<li class="muted">아직 없어요</li>`}</ul>
+      <form class="row-form" data-anniv-add>
+        <input class="input" name="name" maxlength="40" placeholder="예: 모찌 생일" required>
+        <input class="input" type="date" name="day" required aria-label="날짜">
+        <button class="btn btn-ink" type="submit">추가</button></form>
+    </section>`;
+}
+
+export function bindUs(root) {
+  $("[data-us]", root)?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    await act(() => rpc("set_us", { p_trip: T.id, p_us: { since: f.since.value, a: f.a.value, b: f.b.value } }), "저장했어요");
+    store("hubCache", null);
+  });
+  $("[data-anniv-add]", root)?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    await act(() => rpc("upsert_item", { p_trip: T.id, p_item: { category: "anniv", name: f.name.value, day_date: f.day.value } }), "추가했어요");
+  });
+}
+
+// ---------- 찜 → 데이트·여행에 담기 ----------
+const COPY = ["category", "name", "area", "note", "price", "reservation_needed", "search_query", "place", "links"];
+
+export async function openCopyTo(id) {
+  const it = itemById(id);
+  if (!it || !isSpot(it)) return;
+  let list = [];
+  try {
+    list = await ownerRpc("list_trips");
+  } catch (e) {
+    return toast(e.message);
+  }
+  const today = todayISO();
+  const soon = list.filter((t) => t.id !== T.id && (!t.start_date || (t.end_date || t.start_date) >= today))
+    .sort((a, b) => (a.start_date || "9").localeCompare(b.start_date || "9"));
+  const s = openSheet(`<p class="eyebrow">ADD TO</p><h2 class="sheet-title">'${esc(it.name)}' 어디에 담을까요?</h2>
+    <p class="muted">${esc(CATS[it.category]?.label || "")} · 다가오는 데이트·여행이에요. 담으면 그곳의 '갈 곳'에 들어가요.</p>
+    <div class="menu-list">
+      <button data-copy-new>${icon("plus", 20)}<span>새 데이트 만들고 담기</span></button>
+      ${soon.map((t) => `<button data-copy="${esc(t.id)}">${icon(t.kind === "date" ? "heart" : "plane", 20)}<span>${esc(t.title)}<small>${t.start_date ? esc(dayLabel(t.start_date)) : "날짜 미정"}</small></span></button>`).join("")}
+    </div>`, { onClose: closed });
+  const copy = async (target) => {
+    const p = Object.fromEntries(COPY.filter((k) => it[k] != null && it[k] !== "").map((k) => [k, it[k]]));
+    await rpc("upsert_item", { p_trip: target, p_item: p, p_by: await askName() });
+  };
+  s.el.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-copy]");
+    if (!b) return;
+    try {
+      await copy(b.dataset.copy);
+      s.close();
+      toast("담았어요");
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+  $("[data-copy-new]", s.el).addEventListener("click", async () => {
+    try {
+      const nid = await ownerRpc("create_trip", { p_trip: { kind: "date", title: `${it.area || it.name} 데이트`, destination: it.area || "", start_date: today }, p_ai: false });
+      await copy(nid);
+      s.close(true);
+      location.hash = `#/trip/${nid}/spots`;
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+}

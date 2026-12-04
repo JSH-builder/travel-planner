@@ -107,6 +107,57 @@ function due(s: Sub) {
   return out;
 }
 
+/** 둘만의 날 (한국 시간 기준): 전날 밤 9시 기념일·100일 단위·주년, 아침 9시 그날의 기억 */
+type Life = { us?: { since?: string }; annivs: { name: string; day_date: string }[]; memories: { year: number; title: string; n: number }[] };
+function lifeJobs(l: Life) {
+  const n = nowIn("Asia/Seoul");
+  const out: { key: string; payload: Record<string, string> }[] = [];
+  const url = `${SITE}/#/`;
+  const shift = (s: string, d: number) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10) + d)).toISOString().slice(0, 10);
+  if (n.min >= 21 * 60 && n.min < 21 * 60 + 180) {
+    const tmr = shift(n.date, 1);
+    const ev: string[] = [];
+    const since = l.us?.since;
+    if (since) {
+      const k = Math.round((Date.parse(tmr) - Date.parse(since)) / 86400000) + 1;
+      if (k > 0 && k % 100 === 0) ev.push(`우리 ${k}일`);
+      const y = +tmr.slice(0, 4) - +since.slice(0, 4);
+      if (y > 0 && tmr.slice(5) === since.slice(5)) ev.push(`우리 ${y}주년`);
+    }
+    for (const a of l.annivs || []) if (a.day_date.slice(5) === tmr.slice(5)) ev.push(a.name);
+    if (ev.length) out.push({ key: `life|eve|${tmr}`, payload: { title: `💗 내일은 ${ev.join(" · ")}`, body: `${+tmr.slice(5, 7)}/${+tmr.slice(8, 10)} · 미리 준비해 볼까요?`, url, tag: `life-${tmr}` } });
+  }
+  if (n.min >= 9 * 60 && n.min < 9 * 60 + 180 && (l.memories || []).length) {
+    const y0 = +n.date.slice(0, 4);
+    const m = l.memories.slice(0, 3).map((x) => `${y0 - x.year}년 전 ${x.title} ${x.n}장`).join(" · ");
+    out.push({ key: `life|mem|${n.date}`, payload: { title: "📷 그날의 기억", body: m, url, tag: `mem-${n.date}` } });
+  }
+  return out;
+}
+
+type Endpoint = { endpoint: string; p256dh: string; auth: string };
+async function deliver(s: Endpoint, jobs: { key: string; payload: Record<string, string> }[]) {
+  if (!jobs.length) return 0;
+  const keys = jobs.map((j) => `${s.endpoint}|${j.key}`);
+  const { data: fresh } = await sb.rpc("_push_claim", { p_keys: keys }); // 아직 안 보낸 것만
+  const ok = new Set<string>(fresh || []);
+  let sent = 0;
+  for (const [k, j] of jobs.entries()) {
+    if (!ok.has(keys[k])) continue;
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(j.payload), { TTL: 3600 });
+      sent++;
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) {
+        await sb.rpc("_push_dead", { p_endpoint: s.endpoint }); // 휴대폰에서 알림을 끔
+        break;
+      }
+    }
+  }
+  return sent;
+}
+
 Deno.serve(async (req) => {
   const { data: key } = await sb.rpc("_cron_key");
   if (!key || req.headers.get("x-cron-key") !== key) return new Response("forbidden", { status: 403 });
@@ -118,24 +169,14 @@ Deno.serve(async (req) => {
   if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   let sent = 0;
   for (const s of (subs || []) as Sub[]) {
-    const jobs = [{ key: "hello", payload: { title: "🔔 일정 알림이 켜졌어요", body: `${s.trip.title || "여행"} 일정 시간에 맞춰 알려 드릴게요`, url: `${SITE}/#/trip/${s.trip.id}/schedule`, tag: "hello" } },
-      ...due(s)];
-    const keys = jobs.map((j) => `${s.endpoint}|${j.key}`);
-    const { data: fresh } = await sb.rpc("_push_claim", { p_keys: keys }); // 아직 안 보낸 것만
-    const ok = new Set<string>(fresh || []);
-    for (const [k, j] of jobs.entries()) {
-      if (!ok.has(keys[k])) continue;
-      try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(j.payload), { TTL: 3600 });
-        sent++;
-      } catch (e) {
-        const code = (e as { statusCode?: number }).statusCode;
-        if (code === 404 || code === 410) {
-          await sb.rpc("_push_dead", { p_endpoint: s.endpoint }); // 휴대폰에서 알림을 끔
-          break;
-        }
-      }
-    }
+    sent += await deliver(s, [{ key: "hello", payload: { title: "🔔 일정 알림이 켜졌어요", body: `${s.trip.title || "여행"} 일정 시간에 맞춰 알려 드릴게요`, url: `${SITE}/#/trip/${s.trip.id}/schedule`, tag: "hello" } },
+      ...due(s)]);
+  }
+  // 기념일·그날의 기억: 알림을 켠 모든 휴대폰에 (여행 중이 아니어도)
+  const { data: life } = await sb.rpc("_push_life");
+  if (life) {
+    const jobs = lifeJobs(life as Life);
+    for (const s of ((life as { subs?: Endpoint[] }).subs || [])) sent += await deliver(s, jobs);
   }
   return new Response(JSON.stringify({ subs: (subs || []).length, sent }), { headers: { "Content-Type": "application/json" } });
 });

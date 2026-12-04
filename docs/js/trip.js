@@ -1,33 +1,34 @@
 /* 여행 화면 핵심: 진입·새로고침·전체 틀·클릭 처리 (화면별 내용은 trip-*.js) */
-import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612041424";
-import { onUploaded } from "./upload-queue.js?v=2612041424";
+import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612041819";
+import { onUploaded } from "./upload-queue.js?v=2612041819";
 onUploaded(() => T && reload().catch(() => {}));
 window.addEventListener("bg-uploaded", () => T && reload().catch(() => {}));
-import "./native.js?v=2612041424";
-import { sortAndUpload } from "./trip-sort.js?v=2612041424";
-import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612041424";
-import { prefetchImages } from "./offline.js?v=2612041424";
-import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612041424";
-import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612041424";
-import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612041424";
-import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612041424";
-import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612041424";
-import { icon } from "./icons.js?v=2612041424";
-import { isMaking, renderRecord } from "./record.js?v=2612041424";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041424";
+import "./native.js?v=2612041819";
+import { sortAndUpload } from "./trip-sort.js?v=2612041819";
+import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612041819";
+import { prefetchImages } from "./offline.js?v=2612041819";
+import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612041819";
+import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612041819";
+import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612041819";
+import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612041819";
+import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612041819";
+import { icon } from "./icons.js?v=2612041819";
+import { isMaking, renderRecord } from "./record.js?v=2612041819";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041819";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041424";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041424";
-import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612041424";
-import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612041424";
-import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612041424";
-import { fillCommons, overview } from "./trip-overview.js?v=2612041424";
-import { openPrepEdit, prep } from "./trip-prep.js?v=2612041424";
-import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612041424";
-import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612041424";
-import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612041424";
+} from "./util.js?v=2612041819";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041819";
+import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612041819";
+import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612041819";
+import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612041819";
+import { fillCommons, overview } from "./trip-overview.js?v=2612041819";
+import { openPrepEdit, prep } from "./trip-prep.js?v=2612041819";
+import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612041819";
+import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612041819";
+import { bindUs, feedTab, openCopyTo, openPost, usTab } from "./life.js?v=2612041819";
+import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612041819";
 
 export const $app = document.getElementById("app");
 export const TABS = [
@@ -38,6 +39,16 @@ export const TABS = [
   ["budget", "wallet", "지출"],
   ["prep", "backpack", "준비"],
 ];
+// 데이트·일상은 하단 메뉴가 다르다
+const KIND_TABS = {
+  date: [["schedule", "calendar", "코스"], ["spots", "pin", "갈 곳"], ["album", "image", "사진"], ["budget", "wallet", "비용"]],
+  life: [["feed", "sun", "피드"], ["spots", "star", "찜"], ["album", "image", "사진"], ["us", "heart", "우리"]],
+};
+export const kindOf = () => T?.data?.trip?.kind || "trip";
+export const tabsOf = () => KIND_TABS[kindOf()] || TABS;
+export const homeTab = () => tabsOf()[0][0];
+/** 이 화면에서 '뒤로'가 갈 곳: 여행 목록 / 데이트 목록 / 처음 화면 */
+export const listHash = () => ({ trip: "#/trips", date: "#/dates", life: "#/" })[kindOf()] || "#/";
 export const EXP_CATS = {
   food: ["식비", "utensils"], transport: ["교통", "bus"], stay: ["숙소", "bed"],
   shopping: ["쇼핑", "bag"], ticket: ["입장·체험", "ticket"], etc: ["기타", "card"],
@@ -65,7 +76,7 @@ export async function openTrip(id, tab = "overview", sub = "") {
   }
   remember(id, data.trip.title);
   await signDocs(id, docPaths(data)); // 바우처 원본(비공개)의 보기 주소
-  T = { id, data, tab: tab || store(`tab:${id}`) || "overview", sub, filter: store("spotFilter") || "all", pending: null };
+  T = { id, data, tab: tab || store(`tab:${id}`) || "", sub, filter: store("spotFilter") || "all", pending: null };
   rpc("trip_rev", { p_trip: id }).then((r) => T && T.id === id && (T.rev ||= r)).catch(() => {});
   render();
   schedule();
@@ -171,14 +182,16 @@ export function render() {
     afterRender();
     return;
   }
-  if (!TABS.some(([k]) => k === T.tab)) T.tab = "overview";
-  const view = { overview, schedule: scheduleTab, spots: spotsTab, album, budget, prep }[T.tab]();
+  if (!tabsOf().some(([k]) => k === T.tab)) T.tab = homeTab();
+  document.body.dataset.kind = kindOf();
+  const view = { overview, schedule: scheduleTab, spots: spotsTab, album, budget, prep, feed: feedTab, us: usTab }[T.tab]();
   $app.innerHTML = `
     ${header()}
     ${T.tab === "overview" ? "" : jobBanner()}
     <main class="tab-body tab-${T.tab}">${view}</main>
+    ${T.tab === "feed" ? `<button class="fab" data-act="post-new" aria-label="기록하기">${icon("pen", 24)}</button>` : ""}
     ${T.tab === "spots" ? `<button class="fab" data-act="add-spot" data-cat="${esc(SPOT_KEYS.includes(T.sub) ? T.sub : "")}" aria-label="스팟 추가">${icon("plus", 26)}</button>` : ""}
-    <nav class="bottom-nav" aria-label="여행 메뉴">${TABS.map(([k, ic, label]) =>
+    <nav class="bottom-nav" aria-label="메뉴">${tabsOf().map(([k, ic, label]) =>
       `<button class="${k === T.tab ? "active" : ""}" data-tab="${k}" aria-current="${k === T.tab}">${icon(ic, 22)}<span>${label}</span></button>`).join("")}</nav>`;
   afterRender();
 }
@@ -192,17 +205,21 @@ export function afterRender() {
     fillWorker($app);
   }
   if (T.tab === "spots") bindSpotSearch($app);
+  if (T.tab === "us") bindUs($app);
 }
 
 export function header(back = false) {
   const t = trip();
   const onHero = T.tab === "overview";
+  const life = kindOf() === "life";
   return `<header class="app-header ${onHero ? "on-hero" : ""}">
-    ${back ? `<button class="icon-btn" data-tab="overview" aria-label="뒤로">${icon("back", 24)}</button>`
-      : isOwner() ? `<a class="icon-btn" href="#/" aria-label="내 여행">${icon("back", 24)}</a>` : `<span class="icon-btn ghost"></span>`}
-    <button class="header-title" data-act="edit-trip">${onHero ? "" : esc(t.title)}</button>
+    ${back ? `<button class="icon-btn" data-tab="${homeTab()}" aria-label="뒤로">${icon("back", 24)}</button>`
+      : isOwner() ? `<a class="icon-btn" href="${listHash()}" aria-label="목록">${icon("back", 24)}</a>` : `<span class="icon-btn ghost"></span>`}
+    ${life ? `<span class="header-title">${esc({ feed: "일상", spots: "가고 싶은 곳", album: "일상 사진", us: "우리" }[T.tab] || "")}</span>
+      <a class="icon-btn" href="#/" aria-label="처음 화면">${icon("home", 21)}</a>`
+      : `<button class="header-title" data-act="edit-trip">${onHero ? "" : esc(t.title)}</button>
     <button class="icon-btn" data-act="share" aria-label="공유">${icon("share", 21)}</button>
-    <button class="icon-btn" data-act="menu" aria-label="메뉴">${icon("more", 24)}</button>
+    <button class="icon-btn" data-act="menu" aria-label="메뉴">${icon("more", 24)}</button>`}
   </header>`;
 }
 
@@ -242,6 +259,12 @@ document.addEventListener("click", async (e) => {
   const id = el.dataset.id;
   switch (a) {
     case "menu": return openMenu();
+    case "post-new": return openPost(null);
+    case "post-edit": return openPost(id);
+    case "copy-to": return openCopyTo(id);
+    case "anniv-del":
+      if (!confirm("이 기념일을 뺄까요?")) return;
+      return act(() => rpc("delete_item", { p_trip: T.id, p_item: id }), "뺐어요");
     case "cover-pick": closeSheet(); return openCoverPicker();
     case "set-cover": {
       const path = el.dataset.path || null;
@@ -393,7 +416,7 @@ document.addEventListener("click", async (e) => {
         await ownerRpc("delete_trip", { p_trip: T.id });
         forget(T.id);
         closeSheet();
-        location.hash = "#/";
+        location.hash = listHash();
       } catch (err) {
         toast(err.message);
       }

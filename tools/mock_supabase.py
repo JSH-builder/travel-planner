@@ -15,8 +15,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 54321
-CATS = ("photo", "food", "cafe", "place", "landmark", "activity", "bar", "schedule", "todo", "packing")
-SPOTS = CATS[:6]
+CATS = ("photo", "food", "cafe", "place", "landmark", "activity", "bar", "schedule", "todo", "packing", "post", "anniv")
+SPOTS = CATS[:7]
 MIMES = ("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/quicktime", "video/webm", "application/pdf")
 
 lock = Lock()
@@ -95,9 +95,11 @@ def list_trips(p_owner_key):
     owner(p_owner_key)
     out = []
     for t in db["trips"].values():
+        if t.get("kind") == "life":
+            continue
         its = [i for i in of_trip("items", t["id"]) if i["category"] in SPOTS]
         first = next((m["path"] for m in sorted(of_trip("media", t["id"]), key=lambda m: m["created_at"]) if m["kind"] == "photo"), None)
-        out.append({**{k: t[k] for k in ("id", "title", "destination", "start_date", "end_date", "status")},
+        out.append({"kind": t.get("kind", "trip"), **{k: t[k] for k in ("id", "title", "destination", "start_date", "end_date", "status")},
                     "cover_path": t["cover_path"] or first, "destination_en": (t["summary"] or {}).get("destination_en"),
                     "spots": len(its), "visited": sum(i["done"] for i in its), "media": len(of_trip("media", t["id"]))})
     return sorted(out, key=lambda t: t["start_date"] or "", reverse=True)
@@ -105,12 +107,15 @@ def list_trips(p_owner_key):
 
 def create_trip(p_owner_key, p_trip, p_ai):
     owner(p_owner_key)
+    kind = "date" if p_trip.get("kind") == "date" else "trip"
     start, end = d(p_trip.get("start_date")), d(p_trip.get("end_date")) or d(p_trip.get("start_date"))
+    if kind == "date":
+        end, p_ai = start, False
     if start and end and end < start:
         raise RpcError("도착일이 출발일보다 빠릅니다")
     tid = str(uuid.uuid4())
     db["trips"][tid] = {
-        "id": tid, "title": (p_trip.get("title") or "새 여행").strip()[:120], "destination": p_trip.get("destination"),
+        "id": tid, "kind": kind, "title": (p_trip.get("title") or "새 여행").strip()[:120], "destination": p_trip.get("destination"),
         "start_date": start, "end_date": end, "companions": p_trip.get("companions"), "bookings": p_trip.get("bookings") or None,
         "budget": clean_budget(p_trip.get("budget")), "input": p_trip.get("input") or {}, "cover_path": None,
         "summary": {}, "blog": None, "status": "queued" if p_ai else "done",
@@ -132,7 +137,8 @@ def get_trip(p_trip):
     t = db["trips"].get(p_trip)
     if not t:
         return None
-    keys = ("id", "title", "destination", "start_date", "end_date", "companions", "bookings", "budget", "input",
+    t.setdefault("kind", "trip")
+    keys = ("id", "kind", "title", "destination", "start_date", "end_date", "companions", "bookings", "budget", "input",
             "cover_path", "summary", "blog", "status", "job", "progress", "error", "updated_at")
     items = sorted(of_trip("items", p_trip), key=lambda i: (i["day_date"] is None, i["day_date"] or "", i["sort"]))
     return {
@@ -597,6 +603,61 @@ def worker_ping(p_owner_key):
     db["worker_seen"] = now()
 
 
+def life_home(p_today):
+    life = next((t for t in db["trips"].values() if t.get("kind") == "life"), None)
+    if not life:
+        h, db["owner_hash"] = db["owner_hash"], sha("")
+        try:
+            tid = create_trip("", {"title": "우리의 일상"}, False)
+        finally:
+            db["owner_hash"] = h
+        life = db["trips"][tid]
+        life["kind"] = "life"
+    lid = life["id"]
+    its = of_trip("items", lid)
+    posts = sorted([i for i in its if i["category"] == "post"], key=lambda i: i["created_at"])
+    kinds = lambda k: [t for t in db["trips"].values() if t.get("kind", "trip") == k]
+    cover = lambda t: t["cover_path"] or next((m["path"] for m in of_trip("media", t["id"]) if m["kind"] == "photo"), None)
+    nxt = sorted([t for t in kinds("trip") if (t["end_date"] or t["start_date"] or "") >= p_today], key=lambda t: t["start_date"])
+    dates = sorted(kinds("date"), key=lambda t: t["start_date"] or "", reverse=True)
+    mem = []
+    for m in db["media"].values():
+        dd = m["day_date"] or m["created_at"][:10]
+        if dd[5:] == p_today[5:] and dd < p_today:
+            t = db["trips"][m["trip_id"]]
+            mem.append({"id": m["id"], "path": m["path"], "kind": m["kind"], "trip": t["id"], "title": t["title"], "tkind": t.get("kind"), "day_date": dd})
+    return {
+        "life": lid, "us": (life["summary"] or {}).get("us"),
+        "annivs": [{"id": i["id"], "name": i["name"], "day_date": i["day_date"]} for i in its if i["category"] == "anniv" and i["day_date"]],
+        "trips": len(kinds("trip")), "next_trip": ({k: nxt[0][k] for k in ("id", "title", "start_date", "end_date")} if nxt else None),
+        "dates": len(dates), "last_date": ({"id": dates[0]["id"], "title": dates[0]["title"], "start_date": dates[0]["start_date"], "cover": cover(dates[0])} if dates else None),
+        "posts": len(posts), "last_post": ({"day_date": posts[-1]["day_date"], "by": posts[-1]["created_by"], "note": (posts[-1]["note"] or "")[:60], "cover": None} if posts else None),
+        "wish": sum(1 for i in its if i["category"] in SPOTS and not i["done"]), "memories": mem,
+    }
+
+
+def set_us(p_trip, p_us):
+    t = trip(p_trip)
+    t["summary"] = {**(t["summary"] or {}), "us": {k: v for k, v in {"since": d(p_us.get("since")), "a": p_us.get("a") or None, "b": p_us.get("b") or None}.items() if v}}
+    t["updated_at"] = now()
+
+
+def save_post(p_trip, p_id, p_day, p_note, p_by=None):
+    trip(p_trip)
+    note = (p_note or "")[:2000]
+    name = (note.split(chr(10))[0].strip() or "일상")[:60]
+    i = db["items"].get(p_id)
+    if i:
+        i.update(note=note, name=name, day_date=d(p_day) or i["day_date"], updated_at=now())
+    else:
+        upsert_item(p_trip, {"category": "post", "name": name, "day_date": p_day, "note": note}, p_by)
+        new = max(of_trip("items", p_trip), key=lambda r: r["created_at"])
+        del db["items"][new["id"]]
+        new["id"] = p_id
+        db["items"][p_id] = new
+    return p_id
+
+
 def worker_status():
     return {"seen": db.get("worker_seen"), "now": now()}
 
@@ -607,7 +668,7 @@ RPCS = {f.__name__: f for f in (
     trip_status, reset_stuck, claim_job, set_progress, complete_job, fail_job, export_all, legacy_plans,
     migrate_trip, _dev_add_legacy, request_enrich, claim_enrich, finish_enrich, set_item_cost,
     add_voucher, update_voucher, delete_voucher, claim_voucher, finish_voucher,
-    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status)}
+    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post)}
 
 
 

@@ -1,13 +1,14 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041424";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041424";
-import { icon } from "./icons.js?v=2612041424";
-import { openTrip, stop } from "./trip.js?v=2612041424";
-import { closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612041424";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041424";
-import { lazyWiki } from "./wiki.js?v=2612041424";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041424";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041424";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041819";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041819";
+import { icon } from "./icons.js?v=2612041819";
+import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612041819";
+import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612041819";
+import { closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612041819";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041819";
+import { lazyWiki } from "./wiki.js?v=2612041819";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041819";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041819";
 
 const $app = document.getElementById("app");
 
@@ -48,7 +49,11 @@ async function route() {
   if (parts[0] === "login") return login();
   if (parts[0] === "share") return shareInbox();
   if (parts[0] === "new") return canManage() ? newTrip() : (location.hash = "#/login");
-  return canManage() ? myTrips() : landing();
+  if (!canManage()) return landing();
+  if (parts[0] === "trips") return myTrips();
+  if (parts[0] === "dates") return myDates();
+  if (parts[0] === "life") return openLife(parts[1] || "feed");
+  return hub(); // 처음 화면: 여행 · 데이트 · 일상 고르기
 }
 window.addEventListener("hashchange", route);
 
@@ -64,8 +69,12 @@ window.__appBack = () => {
     return true;
   }
   const parts = (location.hash.slice(1).split("?")[0] || "/").split("/").filter(Boolean);
-  if (parts[0] === "trip" && parts[2] && parts[2] !== "overview") {
-    location.hash = `#/trip/${parts[1]}/overview`;
+  if (parts[0] === "trip" && parts[2] && parts[2] !== homeTab()) {
+    location.hash = `#/trip/${parts[1]}/${homeTab()}`;
+    return true;
+  }
+  if (parts[0] === "trip") {
+    location.hash = listHash();
     return true;
   }
   if (parts.length) {
@@ -289,11 +298,20 @@ async function login() {
   });
 }
 
+async function myDates() {
+  $app.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
+  try {
+    datesPage(await ownerRpc("list_trips"));
+  } catch (e) {
+    $app.innerHTML = `<div class="page"><div class="empty"><p>${esc(e.message)}</p><a class="btn btn-ink" href="#/login">로그인</a></div></div>`;
+  }
+}
+
 async function myTrips() {
   $app.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
   let trips;
   try {
-    trips = await ownerRpc("list_trips");
+    trips = (await ownerRpc("list_trips")).filter((t) => (t.kind || "trip") === "trip");
   } catch (e) {
     $app.innerHTML = `<div class="page"><div class="empty"><p>${esc(e.message)}</p><a class="btn btn-ink" href="#/login">소유자 키 다시 넣기</a></div></div>`;
     return;
@@ -320,9 +338,8 @@ async function myTrips() {
   const featured = groups.during[0] || groups.before[0];
   const rest = trips.filter((t) => t !== featured);
   $app.innerHTML = `<div class="page home">
-    <header class="page-head"><div class="grow"><p class="eyebrow">MY TRIPS</p><h1 class="display sm">내 여행</h1></div>
-      ${isInstalled() ? "" : `<button class="icon-btn" data-install-guide aria-label="홈 화면에 앱으로 추가">${icon("download", 22)}</button>`}
-      <a class="icon-btn" href="#/login" aria-label="계정">${icon("user", 22)}</a></header>
+    ${kindNav("trips")}
+    <header class="page-head"><div class="grow"><p class="eyebrow">MY TRIPS</p><h1 class="display sm">내 여행</h1></div></header>
     ${trips.length ? `${featured ? card(featured, true) : ""}
       ${rest.length ? `<section class="sec">${secHead("모든 여행", "ARCHIVE")}<div class="trip-list">${rest.map((t) => card(t)).join("")}</div></section>` : ""}`
       : `<div class="empty"><p class="eyebrow">FIRST TRIP</p><h2>첫 여행을 만들어 보세요</h2><p class="muted">AI 추천으로 채우거나 직접 하나씩 담을 수 있어요.</p></div>`}
@@ -336,7 +353,7 @@ const STYLES = ["사진·감성", "맛집", "카페", "쇼핑", "자연", "역�
 
 function newTrip() {
   $app.innerHTML = `<div class="page">
-    <header class="page-head"><a class="icon-btn" href="#/" aria-label="뒤로">${icon("back", 24)}</a></header>
+    <header class="page-head"><a class="icon-btn" href="#/trips" aria-label="뒤로">${icon("back", 24)}</a></header>
     <p class="eyebrow">NEW TRIP</p><h1 class="display sm">어디로 떠나요?</h1>
     <form class="stack-lg" data-new style="margin-top:20px">
       <input class="input input-xl" name="destination" required maxlength="120" placeholder="목적지 (예: 일본 오사카)">
