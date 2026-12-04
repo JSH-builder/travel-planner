@@ -1,12 +1,12 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612041821";
-import { icon } from "./icons.js?v=2612041821";
-import { askName, closeSheet, isInstalled, openSheet } from "./ui.js?v=2612041821";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612041821";
-import { T, reload } from "./trip.js?v=2612041821";
-import { pickAndUpload } from "./trip-album.js?v=2612041821";
-import { thumbTile } from "./trip-schedule.js?v=2612041821";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041821";
+import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612041851";
+import { icon } from "./icons.js?v=2612041851";
+import { askName, closeSheet, isInstalled, openSheet } from "./ui.js?v=2612041851";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612041851";
+import { T, reload } from "./trip.js?v=2612041851";
+import { pickAndUpload } from "./trip-album.js?v=2612041851";
+import { thumbTile } from "./trip-schedule.js?v=2612041851";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041851";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -343,5 +343,58 @@ export async function openCopyTo(id) {
     } catch (err) {
       toast(err.message);
     }
+  });
+}
+
+// ---------- 데이트·여행 '갈 곳' ← 찜에서 불러오기 ----------
+export async function openWishImport() {
+  const here = T.id;
+  let life = lifeId();
+  let wish = [];
+  try {
+    if (!life) {
+      life = (await rpc("life_home", { p_today: todayISO() })).life;
+      store("lifeId", life);
+    }
+    wish = ((await rpc("get_trip", { p_trip: life }))?.items || []).filter(isSpot);
+  } catch (e) {
+    return toast(e.message);
+  }
+  const have = new Set(T.data.items.filter(isSpot).map((i) => i.name.trim()));
+  const list = wish.sort((a, b) => Number(a.done) - Number(b.done) || (b.created_at || "").localeCompare(a.created_at || ""));
+  const s = openSheet(`<p class="eyebrow">FROM WISHLIST</p><h2 class="sheet-title">찜한 곳에서 불러오기</h2>
+    ${list.length ? `<p class="muted">고른 곳을 이 ${T.data.trip.kind === "date" ? "데이트" : "여행"}의 '갈 곳'에 담아요. 찜 목록에도 그대로 남아요.</p>
+      <ul class="list wish-pick">${list.map((i) => {
+        const dup = have.has(i.name.trim());
+        return `<li><label class="check-line grow"><input type="checkbox" value="${esc(i.id)}" ${dup ? "disabled" : ""}>
+          <span class="grow"><b>${esc(i.name)}</b><small>${esc([CATS[i.category]?.short, i.area, i.done ? "다녀온 곳" : ""].filter(Boolean).join(" · "))}${dup ? " · 이미 담김" : ""}</small></span></label></li>`;
+      }).join("")}</ul>
+      <button class="btn btn-ink btn-block sticky-cta" data-wish-go disabled>담기</button>`
+      : `<p class="muted">아직 찜한 곳이 없어요. 처음 화면의 '가고 싶은 곳'에서 담아 두면 여기서 불러올 수 있어요.</p>`}`, { onClose: closed });
+  const go = $("[data-wish-go]", s.el);
+  if (!go) return;
+  const picked = () => [...s.el.querySelectorAll(".wish-pick input:checked")].map((x) => x.value);
+  s.el.addEventListener("change", () => {
+    const n = picked().length;
+    go.disabled = !n;
+    go.textContent = n ? `${n}곳 담기` : "담기";
+  });
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    const by = await askName();
+    let ok = 0;
+    for (const id of picked()) {
+      const it = wish.find((w) => w.id === id);
+      const p = Object.fromEntries(COPY.filter((k) => it[k] != null && it[k] !== "").map((k) => [k, it[k]]));
+      try {
+        await rpc("upsert_item", { p_trip: here, p_item: p, p_by: by });
+        ok++;
+      } catch (e) {
+        toast(`${it.name}: ${e.message}`);
+      }
+    }
+    s.close(true);
+    if (ok) toast(`${ok}곳을 담았어요`);
+    if (T?.id === here) await reload();
   });
 }

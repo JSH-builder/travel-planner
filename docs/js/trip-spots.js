@@ -1,17 +1,17 @@
 /* 스팟 탭 + 스팟 상세(사진·정보)·추가·추천 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041821";
-import { icon } from "./icons.js?v=2612041821";
-import { isMaking, renderRecord } from "./record.js?v=2612041821";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041821";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041851";
+import { icon } from "./icons.js?v=2612041851";
+import { isMaking, renderRecord } from "./record.js?v=2612041851";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041851";
 import {
   $, $$, CATS, SPOT_KEYS, bindProfile, dateRange, dayLabel, profileFields, readProfile, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041821";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041821";
-import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612041821";
-import { T, busy, reload } from "./trip.js?v=2612041821";
-import { checkBtn } from "./trip-schedule.js?v=2612041821";
-import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs } from "./trip-shared.js?v=2612041821";
+} from "./util.js?v=2612041851";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041851";
+import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612041851";
+import { T, busy, reload } from "./trip.js?v=2612041851";
+import { checkBtn } from "./trip-schedule.js?v=2612041851";
+import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs } from "./trip-shared.js?v=2612041851";
 
 // ---------- 스팟 ----------
 export function spotsTab() {
@@ -49,6 +49,7 @@ export function spotsTab() {
       <span class="tool-links"><button class="link" data-act="yt-import">${icon("play", 16)} 유튜브</button>
       <button class="link" data-act="recommend" data-cat="${cat}" ${busy() ? "disabled" : ""}>${icon("sparkles", 16)} AI 추천</button></span>
     </div>
+    ${wish ? "" : `<button class="enrich-bar btn-like" data-act="wish-import">${icon("star", 16)} 찜한 곳에서 불러오기 <span>${icon("next", 16)}</span></button>`}
     ${(() => {
       const bare = all.filter((i) => !enriching(i) && (!i.details || !Object.keys(i.details).length || i.enrich === "error"));
       const working = all.filter(enriching).length;
