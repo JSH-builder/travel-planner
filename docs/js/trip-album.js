@@ -1,16 +1,17 @@
 /* 앨범 탭 + 사진 보기·표지 고르기·올리기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041313";
-import { icon } from "./icons.js?v=2612041313";
-import { isMaking, renderRecord } from "./record.js?v=2612041313";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041313";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041317";
+import { enqueue } from "./upload-queue.js?v=2612041317";
+import { icon } from "./icons.js?v=2612041317";
+import { isMaking, renderRecord } from "./record.js?v=2612041317";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041317";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041313";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041313";
-import { T, header, reload } from "./trip.js?v=2612041313";
-import { thumbTile } from "./trip-schedule.js?v=2612041313";
-import { act, closed, days, itemById, spots, trip } from "./trip-shared.js?v=2612041313";
+} from "./util.js?v=2612041317";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041317";
+import { T, header, reload } from "./trip.js?v=2612041317";
+import { thumbTile } from "./trip-schedule.js?v=2612041317";
+import { act, closed, days, itemById, spots, trip } from "./trip-shared.js?v=2612041317";
 
 // ---------- 앨범 ----------
 export function album() {
@@ -86,6 +87,12 @@ export function pickAndUpload({ itemId = null, day = null, photoOnly = false, mu
     if (!files.length) return;
     const by = await askName();
     const fallbackDay = day || (phase(trip()).kind === "during" ? todayISO() : null);
+    if (!onUploaded) {
+      // 대기열로: 앱을 내리거나 화면을 꺼도 계속 올라가요
+      await enqueue(files.map((file) => ({ file, trip: T.id, title: trip().title, item: itemId, day: itemId ? null : fallbackDay, by })));
+      toast(`${files.length}개를 올리기 시작했어요 · 앱을 내려도 계속 올라가요`);
+      return;
+    }
     let ok = 0;
     let lastPhoto = "";
     for (const [n, f] of files.entries()) {

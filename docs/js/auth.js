@@ -27,6 +27,7 @@ function save(s) {
 export const accessToken = () => (session && session.expires_at * 1000 > Date.now() ? session.access_token : "");
 export const signedIn = () => !!session?.refresh_token;
 export const sessionEmail = () => session?.email || "";
+export const tokenExp = () => (session?.expires_at || 0) * 1000;
 
 /** 구글 로그인 화면으로 (돌아올 화면을 기억해 둔다) */
 export function signIn(afterHash = location.hash) {

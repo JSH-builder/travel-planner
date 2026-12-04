@@ -5,13 +5,13 @@
  * - 올리기 전에 미리보기에서 사진마다 일정을 바꿀 수 있다
  * - 촬영 시각은 카메라의 현지 시각이라 일정의 현지 시각과 그대로 비교한다
  */
-import { rpc, uploadFile } from "./api.js?v=2612041313";
-import { toHHMM, toMin } from "./geo.js?v=2612041313";
-import { icon } from "./icons.js?v=2612041313";
-import { askName, closeSheet, openSheet } from "./ui.js?v=2612041313";
-import { dayLabel, esc, isSpot, toast } from "./util.js?v=2612041313";
-import { T, reload } from "./trip.js?v=2612041313";
-import { closed, days } from "./trip-shared.js?v=2612041313";
+import { toHHMM, toMin } from "./geo.js?v=2612041317";
+import { icon } from "./icons.js?v=2612041317";
+import { askName, closeSheet, openSheet } from "./ui.js?v=2612041317";
+import { dayLabel, esc, isSpot, toast } from "./util.js?v=2612041317";
+import { T } from "./trip.js?v=2612041317";
+import { closed, days, trip } from "./trip-shared.js?v=2612041317";
+import { enqueue } from "./upload-queue.js?v=2612041317";
 
 // ---------- 촬영 시각 읽기 ----------
 function parseTiff(v, t) {
@@ -154,19 +154,9 @@ function review(rows) {
   s.el.querySelector("[data-sort-go]").addEventListener("click", async (e) => {
     e.target.disabled = true;
     const by = await askName();
-    let ok = 0;
-    for (const [n, r] of rows.entries()) {
-      try {
-        const { path, kind } = await uploadFile(T.id, r.f, (p) => toast(`올리는 중 ${n + 1}/${rows.length} · ${Math.round(p * 100)}%`));
-        await rpc("add_media", { p_trip: T.id, p_item: r.item || null, p_kind: kind, p_path: path, p_caption: null, p_by: by, p_day: r.day || null });
-        ok++;
-      } catch (err) {
-        toast(`${r.f.name}: ${err.message}`);
-        await new Promise((res) => setTimeout(res, 1800));
-      }
-    }
+    // 대기열로: 앱을 내리거나 화면을 꺼도 계속 올라가요 (끊기면 그 파일만 다시)
+    await enqueue(rows.map((r) => ({ file: r.f, trip: T.id, title: trip().title, item: r.item || null, day: r.day || null, by })));
     closeSheet();
-    toast(`${ok}개 올렸어요`);
-    await reload();
+    toast(`${rows.length}개를 올리기 시작했어요 · 앱을 내려도 계속 올라가요`);
   });
 }

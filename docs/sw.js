@@ -4,7 +4,7 @@
  * - 사진(내 저장소·위키미디어)·글꼴: 저장본 먼저 → 없으면 받아서 저장 (본 사진은 오프라인에서도 보임)
  * - 여행 데이터(Supabase 함수 호출)는 POST라 여기서 다루지 않고 js/offline.js가 저장한다
  */
-const SHELL = "shell-2612041313";
+const SHELL = "shell-2612041317";
 const MEDIA = "media-v1";
 const MEDIA_MAX = 800; // 사진 저장 최대 개수 (넘으면 오래된 것부터 지움)
 
@@ -12,7 +12,7 @@ const CORE = [
   "./", "index.html", "app.css", "config.js", "manifest.webmanifest",
   "icons/favicon.svg", "icons/favicon-32.png", "icons/icon-192.png", "icons/apple-touch-icon.png",
   ...["main", "api", "offline", "util", "icons", "ui", "wiki", "record", "video", "trip", "trip-shared", "trip-overview",
-    "trip-schedule", "trip-spots", "trip-album", "trip-money", "trip-prep", "trip-menu", "trip-plan", "geo", "trip-youtube", "trip-cost", "trip-voucher", "trip-push", "auth", "drive"].map((n) => `js/${n}.js`),
+    "trip-schedule", "trip-spots", "trip-album", "trip-money", "trip-prep", "trip-menu", "trip-plan", "geo", "trip-youtube", "trip-cost", "trip-voucher", "trip-push", "auth", "drive", "upload-queue", "trip-shift", "trip-sort"].map((n) => `js/${n}.js`),
 ];
 
 self.addEventListener("install", (e) => {
@@ -102,6 +102,85 @@ async function driveFetch(req, url) {
     return res;
   } catch {
     return new Response("", { status: 504, statusText: "offline" });
+  }
+}
+
+// ---------- 올리기 대기열 (js/upload-queue.js가 넣고, 여기서 하나씩 드라이브로) ----------
+// 앱을 내리거나 화면을 꺼도 계속. 앱을 닫으면 크롬이 허락하는 동안 + 인터넷이 다시 연결될 때(sync)
+self.addEventListener("sync", (e) => {
+  if (e.tag === "upload-queue") e.waitUntil(runQueue(true));
+});
+self.addEventListener("message", (e) => {
+  if (e.data?.type === "upload-kick") e.waitUntil(runQueue(false));
+});
+const UPQ = "upload-queue";
+function upqDb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(UPQ, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("jobs", { keyPath: "id" });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function upq(mode, fn) {
+  const d = await upqDb();
+  return new Promise((res, rej) => {
+    const t = d.transaction("jobs", mode);
+    const q = fn(t.objectStore("jobs"));
+    t.oncomplete = () => res(q?.result);
+    t.onerror = () => rej(t.error);
+  });
+}
+async function tell(msg) {
+  for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage(msg);
+}
+let upRunning = null;
+function runQueue(fromSync) {
+  upRunning ||= upProcess().finally(() => (upRunning = null));
+  return fromSync ? upRunning.then((left) => { if (left) throw new Error("남은 파일이 있어요 — 나중에 다시"); }) : upRunning.catch(() => {});
+}
+async function upProcess() {
+  for (;;) {
+    const rows = (await upq("readonly", (s) => s.getAll())) || [];
+    const job = rows.filter((r) => r.status !== "failed").sort((a, b) => a.added - b.added)[0];
+    if (!job) {
+      await tell({ type: "upload-progress", left: 0 });
+      return 0;
+    }
+    let auth = null;
+    try {
+      auth = await (await (await caches.open("upload-auth")).match("./__upload_auth"))?.json();
+    } catch {}
+    if (!auth || (!auth.owner && (!auth.token || auth.exp < Date.now() + 60000))) {
+      await tell({ type: "upload-need-auth" }); // 화면이 열려 있으면 새 토큰을 넘겨줌
+      return rows.length;
+    }
+    await tell({ type: "upload-progress", left: rows.length, name: job.name });
+    const H = { apikey: auth.key, "Content-Type": "application/json", ...(auth.token ? { Authorization: `Bearer ${auth.token}` } : {}) };
+    try {
+      const r1 = await fetch(`${auth.url}/functions/v1/drive`, { method: "POST", headers: H,
+        body: JSON.stringify({ action: "upload", trip: job.trip, title: job.title, name: job.name, mime: job.type, size: job.blob.size,
+          ...(auth.owner ? { owner_key: auth.owner } : {}) }) });
+      const j1 = await r1.json();
+      if (!r1.ok) throw Object.assign(new Error(j1.error || "업로드 주소 실패"), { fatal: r1.status === 400 || r1.status === 404 });
+      const r2 = await fetch(j1.upload_url, { method: "PUT", headers: { "Content-Type": job.type }, body: job.blob });
+      if (!r2.ok) throw new Error(`드라이브 업로드 ${r2.status}`);
+      const id = (await r2.json()).id;
+      const r3 = await fetch(`${auth.url}/rest/v1/rpc/add_media`, { method: "POST",
+        headers: { ...H, ...(auth.owner ? { "x-owner-key": auth.owner } : {}) },
+        body: JSON.stringify({ p_trip: job.trip, p_item: job.item, p_kind: job.type.startsWith("video/") ? "video" : "photo",
+          p_path: `gd:${id}`, p_caption: null, p_by: job.by, p_day: job.item ? null : job.day }) });
+      if (!r3.ok) throw new Error(`앨범 등록 ${r3.status}`);
+      await upq("readwrite", (s) => s.delete(job.id));
+    } catch (err) {
+      // 끊기면 그 파일은 처음부터 다시 (최대 5번)
+      job.tries = (job.tries || 0) + 1;
+      job.error = String(err.message || err).slice(0, 200);
+      job.status = err.fatal || job.tries >= 5 ? "failed" : "wait";
+      await upq("readwrite", (s) => s.put(job));
+      if (!navigator.onLine) return rows.length; // 오프라인 → 연결되면 다시
+      await new Promise((r) => setTimeout(r, 3000)); // 잠깐 쉬고 다시
+    }
   }
 }
 
