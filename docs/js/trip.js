@@ -1,28 +1,29 @@
 /* 여행 화면 핵심: 진입·새로고침·전체 틀·클릭 처리 (화면별 내용은 trip-*.js) */
-import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612040707";
-import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612040707";
-import { prefetchImages } from "./offline.js?v=2612040707";
-import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612040707";
-import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612040707";
-import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612040707";
-import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612040707";
-import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612040707";
-import { icon } from "./icons.js?v=2612040707";
-import { isMaking, renderRecord } from "./record.js?v=2612040707";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612040707";
+import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612041233";
+import { sortAndUpload } from "./trip-sort.js?v=2612041233";
+import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612041233";
+import { prefetchImages } from "./offline.js?v=2612041233";
+import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612041233";
+import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612041233";
+import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612041233";
+import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612041233";
+import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612041233";
+import { icon } from "./icons.js?v=2612041233";
+import { isMaking, renderRecord } from "./record.js?v=2612041233";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041233";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612040707";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612040707";
-import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612040707";
-import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612040707";
-import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612040707";
-import { fillCommons, overview } from "./trip-overview.js?v=2612040707";
-import { openPrepEdit, prep } from "./trip-prep.js?v=2612040707";
-import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612040707";
-import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612040707";
-import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612040707";
+} from "./util.js?v=2612041233";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041233";
+import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612041233";
+import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612041233";
+import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612041233";
+import { fillCommons, overview } from "./trip-overview.js?v=2612041233";
+import { openPrepEdit, prep } from "./trip-prep.js?v=2612041233";
+import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612041233";
+import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612041233";
+import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612041233";
 
 export const $app = document.getElementById("app");
 export const TABS = [
@@ -284,6 +285,7 @@ document.addEventListener("click", async (e) => {
     case "shift": closeSheet(); return shift(itemById(id)?.day_date, id, Number(el.dataset.d));
     case "lock": closeSheet(); return toggleLock(id);
     case "late": return openLate(el.dataset.day);
+    case "sort-upload": return sortAndUpload();
     case "push-off": return disablePush();
     case "push-copy": return copyAddress();
     case "plan": closeSheet(); return openPlan(id, el.dataset.day || "");

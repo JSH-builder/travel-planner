@@ -5,14 +5,14 @@
  *   (고정 일정과 겹치게 되면: 겹치는 일정을 줄이거나 빼는 방법을 고르게 한다)
  * - 바꾼 직후 아래에 '되돌리기'를 띄운다
  */
-import { rpc } from "./api.js?v=2612040707";
-import { toHHMM, toMin } from "./geo.js?v=2612040707";
-import { icon } from "./icons.js?v=2612040707";
-import { closeSheet, openSheet } from "./ui.js?v=2612040707";
-import { esc, isSpot, toast } from "./util.js?v=2612040707";
-import { T } from "./trip.js?v=2612040707";
-import { afterScheduleChange } from "./trip-cost.js?v=2612040707";
-import { closed, itemById } from "./trip-shared.js?v=2612040707";
+import { rpc } from "./api.js?v=2612041233";
+import { toHHMM, toMin } from "./geo.js?v=2612041233";
+import { icon } from "./icons.js?v=2612041233";
+import { closeSheet, openSheet } from "./ui.js?v=2612041233";
+import { esc, isSpot, toast } from "./util.js?v=2612041233";
+import { T } from "./trip.js?v=2612041233";
+import { afterScheduleChange } from "./trip-cost.js?v=2612041233";
+import { closed, itemById } from "./trip-shared.js?v=2612041233";
 
 const FIXED_NAME = /\b[A-Z0-9]{2}\d{3,4}\b|탑승|비행기|페리|ferry|터보젯|워터젯|공연|\bshow\b|뮤지컬|콘서트|댄싱\s*워터|체크인|체크아웃/i;
 const SOFT = /이동|대기|수속|착석|준비/; // 공항 이동·페리 수속 같은 앞뒤 준비 일정은 고정 아님
@@ -173,7 +173,7 @@ export function openLate(day) {
     }
     if (e.target.closest("[data-late-plan]")) {
       closeSheet();
-      const { openDayPlan } = await import("./trip-plan.js?v=2612040707");
+      const { openDayPlan } = await import("./trip-plan.js?v=2612041233");
       openDayPlan(day, { start: today ? toHHMM(Math.ceil((nowMin + 10) / 10) * 10) : null, retime: true });
     }
   });

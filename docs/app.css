@@ -946,3 +946,13 @@ button.tl-time { border: 0; background: none; padding: 4px 0; margin: 0; font: i
   display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 10px 14px; border-radius: 999px;
   background: var(--ink); color: var(--paper); font-size: 13.5px; z-index: 60; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 .undo-bar button { border: 0; background: none; color: var(--accent); font-weight: 800; cursor: pointer; white-space: nowrap; }
+
+/* 일정에 맞춰 사진 올리기 */
+.upload-bar.ghost { background: transparent; }
+.m-chip { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line); background: var(--paper); border-radius: 999px;
+  padding: 2px 8px; font-size: 12px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.sort-list { list-style: none; margin: 12px 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow: auto; }
+.sort-list li { display: flex; gap: 10px; align-items: center; }
+.sort-list img, .sort-list video { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; background: var(--paper-2); }
+.sort-list .grow { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sort-list .input { padding: 8px 10px; font-size: 14px; }
