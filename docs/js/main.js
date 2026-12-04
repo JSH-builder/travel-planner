@@ -1,13 +1,13 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041400";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041400";
-import { icon } from "./icons.js?v=2612041400";
-import { openTrip, stop } from "./trip.js?v=2612041400";
-import { isInstalled, openInstallGuide } from "./ui.js?v=2612041400";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041400";
-import { lazyWiki } from "./wiki.js?v=2612041400";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041400";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041400";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041411";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041411";
+import { icon } from "./icons.js?v=2612041411";
+import { openTrip, stop } from "./trip.js?v=2612041411";
+import { isInstalled, openInstallGuide } from "./ui.js?v=2612041411";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041411";
+import { lazyWiki } from "./wiki.js?v=2612041411";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041411";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041411";
 
 const $app = document.getElementById("app");
 
@@ -131,7 +131,11 @@ function loginError() {
   if (acct && !acct.member && signedIn()) m = `${acct.email}은(는) 아직 허락되지 않은 계정이에요. 소유자에게 추가해 달라고 해 주세요.`;
   return m ? `<p class="hint warn-text" style="margin-top:12px">${icon("alert", 14)} ${esc(m)}</p>` : "";
 }
-document.addEventListener("click", (e) => e.target.closest("[data-google-login]") && signIn(location.hash.includes("login") ? "#/" : location.hash));
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-google-login]")) return;
+  if (window.Capacitor?.isNativePlatform?.()) return toast("앱에서는 계정 화면의 '소유자 키로 로그인'을 써 주세요");
+  signIn(location.hash.includes("login") ? "#/" : location.hash);
+});
 
 document.addEventListener("click", (e) => e.target.closest("[data-install-guide]") && openInstallGuide());
 // 내 여행 목록 → 썸네일 버튼: 여행을 열면서 바로 표지 고르기 창을 띄운다
@@ -169,6 +173,7 @@ async function login() {
     <section class="sec acct-sec"><h3>구글 계정</h3>
       ${me ? `<p><b>${esc(me.email || sessionEmail())}</b><br><small class="muted">${me.member ? (me.role === "owner" ? "소유자 · 모든 기능" : "함께 쓰는 사람 · 모든 기능") : "아직 허락되지 않은 계정이에요. 소유자에게 추가해 달라고 해 주세요."}</small></p>
         <button class="btn btn-line btn-block" data-signout>이 기기에서 로그아웃</button>`
+      : window.Capacitor?.isNativePlatform?.() ? `<p class="muted">앱에서는 구글 로그인이 막혀 있어요. 아래에 <b>소유자 키</b>를 붙여 넣어 주세요.</p>`
       : `<p class="muted">함께 쓰는 두 사람만 여행을 보고 고칠 수 있어요.</p>
         <button class="btn btn-ink btn-block" data-google-login>${icon("user", 18)} Google로 로그인</button>`}
     </section>
@@ -188,7 +193,7 @@ async function login() {
         <p class="hint">이 앱이 만든 파일만 볼 수 있는 권한(drive.file)만 받아요. 드라이브의 다른 파일에는 접근하지 않아요.</p>` : ""}
     </section>` : ""}
 
-    <details class="sec acct-sec"><summary>소유자 키로 로그인 (예전 방식)</summary>
+    <details class="sec acct-sec" ${window.Capacitor?.isNativePlatform?.() && !ownerKey() ? "open" : ""}><summary>소유자 키로 로그인${window.Capacitor?.isNativePlatform?.() ? "" : " (예전 방식)"}</summary>
       <form class="stack" data-login style="margin-top:12px">
         <input class="input" name="key" autocomplete="off" placeholder="소유자 키 붙여넣기" required>
         <button class="btn btn-line btn-block" type="submit">로그인</button>

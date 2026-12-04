@@ -1,19 +1,19 @@
 /* 일정 탭 + 고정 일정 편집 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041400";
-import { isLocked, offerFollow } from "./trip-shift.js?v=2612041400";
-import { icon } from "./icons.js?v=2612041400";
-import { isMaking, renderRecord } from "./record.js?v=2612041400";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041400";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041411";
+import { isLocked, offerFollow } from "./trip-shift.js?v=2612041411";
+import { icon } from "./icons.js?v=2612041411";
+import { isMaking, renderRecord } from "./record.js?v=2612041411";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041411";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041400";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041400";
-import { toMin } from "./geo.js?v=2612041400";
-import { costChip } from "./trip-cost.js?v=2612041400";
-import { voucherChip } from "./trip-voucher.js?v=2612041400";
-import { T, header, reload, schedule } from "./trip.js?v=2612041400";
-import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612041400";
+} from "./util.js?v=2612041411";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041411";
+import { toMin } from "./geo.js?v=2612041411";
+import { costChip } from "./trip-cost.js?v=2612041411";
+import { voucherChip } from "./trip-voucher.js?v=2612041411";
+import { T, header, reload, schedule } from "./trip.js?v=2612041411";
+import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612041411";
 
 // ---------- 일정 ----------
 export function scheduleTab() {
