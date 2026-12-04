@@ -75,7 +75,7 @@ begin
   perform _require_owner(null);
   select id into v_life from trips where kind = 'life';
   if v_life is null then
-    insert into trips (kind, title, status) values ('life', '우리의 일상', 'done') returning id into v_life;
+    insert into trips (kind, title, status, input) values ('life', '우리의 일상', 'done', '{}'::jsonb) returning id into v_life;
   end if;
   return jsonb_build_object(
     'life', v_life,
