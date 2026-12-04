@@ -173,3 +173,20 @@ grant execute on function public.trip_rev(uuid) to anon, authenticated;
 -- 일정을 밀 때 건드리지 않을 일정. 항공·페리·공연·바우처 붙은 일정은 화면에서 자동으로 고정 취급
 alter table public.items add column if not exists locked boolean not null default false;
 -- upsert_item에 반영: "if p_item ? 'locked' then r.locked := ..." + update 문에 "locked = r.locked" (적용 시 pg_get_functiondef로 끼워 넣음)
+
+-- ---------- 일정 알림을 서버에서 (2026-12-04) ----------
+-- pg_cron이 5분마다 서버 함수 push를 부름 → 노트북 없이 알림. 함수 소스: supabase/functions/push (비밀값 VAPID_PRIVATE_KEY)
+create extension if not exists pg_net;
+create extension if not exists pg_cron;
+create table if not exists public.push_sent (key text primary key, at timestamptz not null default now());
+alter table public.push_sent enable row level security;
+revoke all on public.push_sent from anon, authenticated;
+alter table public.push_subs add column if not exists dead boolean not null default false;
+create table if not exists public.cron_config (id int primary key default 1 check (id = 1), key text not null);
+alter table public.cron_config enable row level security;
+revoke all on public.cron_config from anon, authenticated;
+insert into public.cron_config (id, key) values (1, encode(extensions.gen_random_bytes(24), 'hex')) on conflict (id) do nothing;
+-- 함수: _push_state() (여행 기간 근처 구독 + 가벼운 일정), _push_claim(text[]) (보낼 키 찜), _push_dead(text), _cron_key() — 모두 service_role 전용
+-- add_push_sub의 on conflict에 "dead = false" 추가 (다시 켜면 살아남)
+-- 예약: select cron.schedule('travel-push-every-5min', '*/5 * * * *', $$ select net.http_post(url := 'https://<프로젝트>.supabase.co/functions/v1/push',
+--   headers := jsonb_build_object('Content-Type','application/json','x-cron-key',(select key from public.cron_config where id = 1)), body := '{}'::jsonb) $$);

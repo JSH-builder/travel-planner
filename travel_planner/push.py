@@ -220,7 +220,7 @@ def start(cloud: Cloud, private_key: str, log) -> None:
     if pusher:
         log("🔔 일정 알림: 켜짐 — 앱에서 알림을 켠 휴대폰으로 일정 시간에 맞춰 보내요")
     else:
-        log("🔕 일정 알림: 꺼짐 (.env에 VAPID_PRIVATE_KEY 없음)")
+        log("🔔 일정 알림: 서버가 보내요 (노트북은 상태 신호만)")
 
     def loop():
         last = ""

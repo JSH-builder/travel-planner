@@ -28,7 +28,7 @@ DOCS_DIR = ROOT / "docs"
 
 
 def load_env() -> dict:
-    keys = ("SUPABASE_URL", "SUPABASE_KEY", "OWNER_KEY", "YOUTUBE_API_KEY", "VAPID_PRIVATE_KEY")
+    keys = ("SUPABASE_URL", "SUPABASE_KEY", "OWNER_KEY", "YOUTUBE_API_KEY", "VAPID_PRIVATE_KEY", "PUSH_FROM_LAPTOP")
     return {**dotenv_values(ENV_PATH), **{k: v for k, v in os.environ.items() if k in keys}}
 
 
@@ -199,7 +199,8 @@ def main() -> None:
 
         try:
             env = load_env()
-            run(cloud_from_env(), env.get("YOUTUBE_API_KEY", ""), env.get("VAPID_PRIVATE_KEY", ""))
+            # 일정 알림은 이제 서버(Supabase 함수 push, 5분마다)가 보냄 → 노트북은 보내지 않음 (PUSH_FROM_LAPTOP=1이면 예전처럼)
+            run(cloud_from_env(), env.get("YOUTUBE_API_KEY", ""), env.get("VAPID_PRIVATE_KEY", "") if env.get("PUSH_FROM_LAPTOP") == "1" else "")
         except KeyboardInterrupt:
             print("\n작업기를 종료했습니다.")
     else:
