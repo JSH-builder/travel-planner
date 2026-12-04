@@ -1,10 +1,10 @@
 /* 여행 기록 만들기: 블로그 글(AI) + 여행 영상(브라우저에서 자동 제작) */
-import { fileUrl, rpc, uploadFile } from "./api.js?v=2612041233";
-import { icon } from "./icons.js?v=2612041233";
-import { tripApi } from "./trip.js?v=2612041233";
-import { askName } from "./ui.js?v=2612041233";
-import { $, dayLabel, esc, isSpot, linkify, phase, toast, tripDays } from "./util.js?v=2612041233";
-import { makeTripVideo, videoSupported } from "./video.js?v=2612041233";
+import { fileUrl, rpc, uploadFile } from "./api.js?v=2612041313";
+import { icon } from "./icons.js?v=2612041313";
+import { tripApi } from "./trip.js?v=2612041313";
+import { askName } from "./ui.js?v=2612041313";
+import { $, dayLabel, esc, isSpot, linkify, phase, toast, tripDays } from "./util.js?v=2612041313";
+import { makeTripVideo, videoSupported } from "./video.js?v=2612041313";
 
 const OPENCUT_URL = "https://opencut.app";
 let made = null; // 방금 만든 영상 {url, blob, ext, seconds}
@@ -177,7 +177,7 @@ function videoResult() {
     <video src="${made.url}" controls playsinline></video>
     <p class="small muted">${made.seconds}초 · ${(made.blob.size / 1048576).toFixed(1)}MB · ${made.ext.toUpperCase()}</p>
     <button class="btn btn-ink btn-block" data-rec="video-save">${icon("download", 18)} 내 폰에 저장</button>
-    <button class="btn btn-line btn-block" data-rec="video-album" ${made.blob.size > 50 * 1048576 ? "disabled" : ""}>${icon("image", 18)} 앨범에도 올리기${made.blob.size > 50 * 1048576 ? " (50MB 초과)" : ""}</button>
+    <button class="btn btn-line btn-block" data-rec="video-album">${icon("image", 18)} 앨범에도 올리기 (내 구글 드라이브)</button>
     <a class="btn btn-line btn-block" href="${OPENCUT_URL}" target="_blank" rel="noopener">${icon("external", 18)} OpenCut에서 더 편집하기</a>
     <p class="hint">OpenCut은 무료 웹 영상 편집기예요. 먼저 '내 폰에 저장'한 뒤, OpenCut에서 그 파일을 불러와 자막·음악·컷 편집을 하세요.</p>
   </div>`;
