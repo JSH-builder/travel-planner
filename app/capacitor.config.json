@@ -5,9 +5,13 @@
   "server": {
     "url": "https://jsh-builder.github.io/travel-planner/",
     "cleartext": false,
-    "allowNavigation": ["jsh-builder.github.io", "ioobclcgwlzgtguwelwt.supabase.co"]
+    "allowNavigation": [
+      "jsh-builder.github.io",
+      "ioobclcgwlzgtguwelwt.supabase.co"
+    ]
   },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "resolveServiceWorkerRequests": false
   }
 }

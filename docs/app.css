@@ -24,7 +24,9 @@
   --r: 14px;
   --r-sm: 10px;
   --nav-h: 62px;
-  --safe-b: env(safe-area-inset-bottom, 0px);
+  /* 휴대폰 상단·하단 바 높이: 브라우저(env) 또는 안드로이드 앱(Capacitor가 넣는 --safe-area-inset-*) 중 큰 값 */
+  --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-b: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
   --w: 480px;
   --pad: 20px;
   color-scheme: light;
@@ -175,11 +177,11 @@ textarea.input { resize: vertical; line-height: 1.55; }
 
 /* ---------- 상단·하단 ---------- */
 .app-header {
-  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 0; height: 56px; padding: 0 6px;
+  position: sticky; top: var(--safe-t); z-index: 20; display: flex; align-items: center; gap: 0; height: 56px; padding: 0 6px;
   background: color-mix(in srgb, var(--paper) 90%, transparent); backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
-.app-header.on-hero { position: absolute; left: 0; right: 0; background: none; backdrop-filter: none; border: 0; color: #fff; }
+.app-header.on-hero { position: absolute; top: var(--safe-t); left: 0; right: 0; background: none; backdrop-filter: none; border: 0; color: #fff; }
 .app-header.on-hero .icon-btn { background: rgba(0,0,0,.22); backdrop-filter: blur(6px); width: 40px; height: 40px; margin: 0 2px; }
 .header-title { flex: 1; min-width: 0; border: 0; background: none; font-size: 16px; font-weight: 800; letter-spacing: -.02em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; padding: 0 6px; text-align: left; }
@@ -624,7 +626,7 @@ p, li, dd, .clamp, .input, textarea, .diary, .ticket { font-weight: var(--w-body
 .enrich-bar span:last-child { margin-left: auto; color: var(--ink-3); display: inline-flex; }
 
 /* 오프라인 표시 띠 */
-.net-bar { position: fixed; z-index: 60; left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -150%);
+.net-bar { position: fixed; z-index: 60; left: 50%; top: calc(8px + var(--safe-t)); transform: translate(-50%, -150%);
   max-width: calc(min(var(--w), 100vw) - 120px); white-space: nowrap; display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
   background: var(--ink); color: var(--paper); font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.18);
   transition: transform .25s; pointer-events: none; }
@@ -942,7 +944,7 @@ button.tl-time { border: 0; background: none; padding: 4px 0; margin: 0; font: i
 .late-btns .chip-btn { min-height: 34px; padding: 0 12px; font-size: 13.5px; }
 .shift-conf { margin: 8px 0 14px; padding-left: 18px; }
 .shift-conf small { color: var(--danger); }
-.undo-bar { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+.undo-bar { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 14px + var(--safe-b)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 10px 14px; border-radius: 999px;
   background: var(--ink); color: var(--paper); font-size: 13.5px; z-index: 60; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 .undo-bar button { border: 0; background: none; color: var(--accent); font-weight: 800; cursor: pointer; white-space: nowrap; }
@@ -958,10 +960,15 @@ button.tl-time { border: 0; background: none; padding: 4px 0; margin: 0; font: i
 .sort-list .input { padding: 8px 10px; font-size: 14px; }
 
 /* 올리기 대기열 */
-.upq-bar { position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 70;
+.upq-bar { position: fixed; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%); z-index: 70;
   display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 999px;
   background: var(--ink); color: var(--paper); font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 .upq-bar small { opacity: .7; }
 .upq-bar button { border: 0; background: none; color: var(--accent); font-weight: 800; cursor: pointer; }
 
 .sort-ph { width: 64px; height: 64px; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--paper-2); color: var(--ink-3); }
+
+/* 상단 상태바 영역: 앱(가장자리까지 그리는 화면)에서 시계·배터리와 내용이 겹치지 않게 */
+.app { padding-top: var(--safe-t); }
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--paper); z-index: 45; pointer-events: none; }
+.sheet { max-height: calc(92dvh - var(--safe-t)); }

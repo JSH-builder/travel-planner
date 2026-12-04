@@ -1,13 +1,13 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041413";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041413";
-import { icon } from "./icons.js?v=2612041413";
-import { openTrip, stop } from "./trip.js?v=2612041413";
-import { isInstalled, openInstallGuide } from "./ui.js?v=2612041413";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041413";
-import { lazyWiki } from "./wiki.js?v=2612041413";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041413";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041413";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041424";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041424";
+import { icon } from "./icons.js?v=2612041424";
+import { openTrip, stop } from "./trip.js?v=2612041424";
+import { closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612041424";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041424";
+import { lazyWiki } from "./wiki.js?v=2612041424";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041424";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041424";
 
 const $app = document.getElementById("app");
 
@@ -51,6 +51,29 @@ async function route() {
   return canManage() ? myTrips() : landing();
 }
 window.addEventListener("hashchange", route);
+
+/** 안드로이드 앱의 뒤로가기 버튼: 처리했으면 true (false면 앱을 내림) */
+window.__appBack = () => {
+  const viewerClose = document.querySelector("[data-v=close]");
+  if (viewerClose) {
+    viewerClose.click();
+    return true;
+  }
+  if (sheetIsOpen()) {
+    closeSheet();
+    return true;
+  }
+  const parts = (location.hash.slice(1).split("?")[0] || "/").split("/").filter(Boolean);
+  if (parts[0] === "trip" && parts[2] && parts[2] !== "overview") {
+    location.hash = `#/trip/${parts[1]}/overview`;
+    return true;
+  }
+  if (parts.length) {
+    location.hash = "#/";
+    return true;
+  }
+  return false;
+};
 
 /** 안드로이드 공유로 들어온 파일·글: 어느 여행에 넣을지 고르기 */
 async function shareInbox() {
@@ -193,6 +216,7 @@ async function login() {
         <p class="hint">이 앱이 만든 파일만 볼 수 있는 권한(drive.file)만 받아요. 드라이브의 다른 파일에는 접근하지 않아요.</p>` : ""}
     </section>` : ""}
 
+    ${window.Capacitor?.isNativePlatform?.() ? `<p class="hint" data-diag>앱 진단 중…</p>` : ""}
     <details class="sec acct-sec" ${window.Capacitor?.isNativePlatform?.() && !ownerKey() ? "open" : ""}><summary>소유자 키로 로그인${window.Capacitor?.isNativePlatform?.() ? "" : " (예전 방식)"}</summary>
       <form class="stack" data-login style="margin-top:12px">
         <input class="input" name="key" autocomplete="off" placeholder="소유자 키 붙여넣기" required>
@@ -201,6 +225,25 @@ async function login() {
       </form></details>
   </div>`;
 
+  const diag = $("[data-diag]");
+  if (diag) {
+    (async () => {
+      let tok = "없음";
+      try {
+        const j = await (await (await caches.open("drive-token")).match("./__drive_token"))?.json();
+        if (j?.token) tok = `있음(${Math.round((j.exp - Date.now()) / 60000)}분)`;
+      } catch {}
+      let img = "?";
+      try {
+        const d = await rpc("list_trips", { p_owner_key: ownerKey() });
+        const p = d.find((t) => String(t.cover_path || "").startsWith("gd:"))?.cover_path;
+        if (p) img = String((await fetch(fileUrl(p))).status);
+      } catch (e) {
+        img = `오류 ${e.message}`;
+      }
+      diag.textContent = `앱 진단 · 서비스워커 ${navigator.serviceWorker?.controller ? "켜짐" : "꺼짐"} · 드라이브 토큰 ${tok} · 사진 응답 ${img}`;
+    })();
+  }
   $("[data-signout]")?.addEventListener("click", () => {
     signOut();
     acct = null;
