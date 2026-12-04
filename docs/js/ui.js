@@ -1,6 +1,6 @@
 /* 화면 부품: 바텀시트, 사진·영상 뷰어, 유튜브 플레이어, 이름 묻기 */
-import { icon } from "./icons.js?v=2612041851";
-import { $, esc, store } from "./util.js?v=2612041851";
+import { icon } from "./icons.js?v=2612041900";
+import { $, esc, store } from "./util.js?v=2612041900";
 
 let current = null; // 열린 시트 {el, close}
 
@@ -60,6 +60,36 @@ export function openSheet(html, { onClose, wide = false, flush = false } = {}) {
 
 export function closeSheet() {
   current?.close();
+}
+
+/** 확인 창: 브라우저 confirm 대신 화면 안에 그림 (안드로이드 앱·아이폰에서도 똑같이 뜨게). 예 → true */
+export function askYes(msg, { ok = "삭제", danger = true } = {}) {
+  return new Promise((resolve) => {
+    const w = document.createElement("div");
+    w.className = "ask-wrap";
+    w.innerHTML = `<div class="ask" role="alertdialog" aria-modal="true"><p>${esc(msg).replace(/\n/g, "<br>")}</p>
+      <div class="ask-btns"><button class="btn btn-line" type="button" data-a="0">취소</button>
+      <button class="btn ${danger ? "btn-danger" : "btn-ink"}" type="button" data-a="1">${esc(ok)}</button></div></div>`;
+    const done = (v) => {
+      w.remove();
+      document.removeEventListener("keydown", key, true);
+      resolve(v);
+    };
+    const key = (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      done(false);
+    };
+    w.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const b = e.target.closest("[data-a]");
+      if (b) done(b.dataset.a === "1");
+      else if (e.target === w) done(false);
+    });
+    document.addEventListener("keydown", key, true);
+    document.body.appendChild(w);
+    requestAnimationFrame(() => w.classList.add("open"));
+  });
 }
 
 /** 이름(닉네임) – 처음 한 번만 묻고 기억 */
@@ -199,7 +229,7 @@ export function openViewer(items, index, actions = {}) {
     if (v === "prev") go(-1);
     if (v === "next") go(1);
     if (v === "cover") actions.onCover(i);
-    if (v === "delete" && confirm("이 사진·영상을 삭제할까요?")) {
+    if (v === "delete" && (await askYes("이 사진·영상을 삭제할까요?"))) {
       await actions.onDelete(i);
       items.splice(i, 1);
       if (!items.length) return close();

@@ -1,14 +1,14 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041851";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041851";
-import { icon } from "./icons.js?v=2612041851";
-import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612041851";
-import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612041851";
-import { closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612041851";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041851";
-import { lazyWiki } from "./wiki.js?v=2612041851";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041851";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041851";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041900";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041900";
+import { icon } from "./icons.js?v=2612041900";
+import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612041900";
+import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612041900";
+import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612041900";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041900";
+import { lazyWiki } from "./wiki.js?v=2612041900";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041900";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041900";
 
 const $app = document.getElementById("app");
 
@@ -59,6 +59,11 @@ window.addEventListener("hashchange", route);
 
 /** 안드로이드 앱의 뒤로가기 버튼: 처리했으면 true (false면 앱을 내림) */
 window.__appBack = () => {
+  const ask = document.querySelector(".ask-wrap [data-a='0']");
+  if (ask) {
+    ask.click();
+    return true;
+  }
   const viewerClose = document.querySelector("[data-v=close]");
   if (viewerClose) {
     viewerClose.click();
@@ -270,7 +275,7 @@ async function login() {
     }
   });
   $$("[data-member-off]").forEach((b) => b.addEventListener("click", async () => {
-    if (!confirm(`${b.dataset.memberOff}을(를) 함께 쓰는 사람에서 뺄까요?`)) return;
+    if (!(await askYes(`${b.dataset.memberOff}을(를) 함께 쓰는 사람에서 뺄까요?`, { ok: "빼기" }))) return;
     try {
       await rpc("set_member", { p_email: b.dataset.memberOff, p_active: false });
       login();

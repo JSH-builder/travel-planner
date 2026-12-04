@@ -1,12 +1,12 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612041851";
-import { icon } from "./icons.js?v=2612041851";
-import { askName, closeSheet, isInstalled, openSheet } from "./ui.js?v=2612041851";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612041851";
-import { T, reload } from "./trip.js?v=2612041851";
-import { pickAndUpload } from "./trip-album.js?v=2612041851";
-import { thumbTile } from "./trip-schedule.js?v=2612041851";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041851";
+import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612041900";
+import { icon } from "./icons.js?v=2612041900";
+import { askName, askYes, closeSheet, isInstalled, openSheet } from "./ui.js?v=2612041900";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612041900";
+import { T, reload } from "./trip.js?v=2612041900";
+import { pickAndUpload } from "./trip-album.js?v=2612041900";
+import { thumbTile } from "./trip-schedule.js?v=2612041900";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041900";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -247,7 +247,7 @@ export async function openPost(id) {
     }
   });
   $("[data-post-del]", s.el)?.addEventListener("click", async () => {
-    if (!confirm("이 기록을 삭제할까요? (사진·영상은 일상 앨범에 남아요)")) return;
+    if (!(await askYes("이 기록을 삭제할까요?\n사진·영상은 일상 앨범에 남아요."))) return;
     s.close(true);
     await act(() => rpc("delete_item", { p_trip: T.id, p_item: pid }), "삭제했어요");
   });
@@ -275,7 +275,7 @@ export function usTab() {
       <p class="hint">${icon("bell", 14)} 알림을 켜 둔 휴대폰에는 전날 밤 9시에 알려 드려요.</p></section>` : ""}
 
     <section class="sec"><h3 class="month-hd">생일 · 기념일 <small class="muted">해마다 같은 날</small></h3>
-      <ul class="list">${annivs.map((a) => `<li><span class="grow"><b>${esc(a.name)}</b><small class="muted">${esc(md(a.day_date))}</small></span>
+      <ul class="list">${annivs.map((a) => `<li><button class="grow plain-row" data-act="anniv-edit" data-id="${esc(a.id)}"><b>${esc(a.name)}</b><small class="muted">${esc(md(a.day_date))} · 눌러서 고치기</small></button>
         <button class="chip-btn sm" data-act="anniv-del" data-id="${esc(a.id)}">빼기</button></li>`).join("") || `<li class="muted">아직 없어요</li>`}</ul>
       <form class="row-form" data-anniv-add>
         <input class="input" name="name" maxlength="40" placeholder="예: 모찌 생일" required>
@@ -369,7 +369,7 @@ export async function openWishImport() {
         return `<li><label class="check-line grow"><input type="checkbox" value="${esc(i.id)}" ${dup ? "disabled" : ""}>
           <span class="grow"><b>${esc(i.name)}</b><small>${esc([CATS[i.category]?.short, i.area, i.done ? "다녀온 곳" : ""].filter(Boolean).join(" · "))}${dup ? " · 이미 담김" : ""}</small></span></label></li>`;
       }).join("")}</ul>
-      <button class="btn btn-ink btn-block sticky-cta" data-wish-go disabled>담기</button>`
+      <div class="sheet-cta"><button class="btn btn-ink btn-block" data-wish-go disabled>담기</button></div>`
       : `<p class="muted">아직 찜한 곳이 없어요. 처음 화면의 '가고 싶은 곳'에서 담아 두면 여기서 불러올 수 있어요.</p>`}`, { onClose: closed });
   const go = $("[data-wish-go]", s.el);
   if (!go) return;
@@ -396,5 +396,23 @@ export async function openWishImport() {
     s.close(true);
     if (ok) toast(`${ok}곳을 담았어요`);
     if (T?.id === here) await reload();
+  });
+}
+
+/** 기념일 고치기 */
+export function openAnniv(id) {
+  const a = itemById(id);
+  if (!a) return;
+  const s = openSheet(`<p class="eyebrow">ANNIVERSARY</p><h2 class="sheet-title">기념일 고치기</h2>
+    <form class="stack" data-anniv-edit>
+      <input class="input input-lg" name="name" maxlength="40" value="${esc(a.name)}" required aria-label="이름">
+      <div class="field"><label>날짜 <small class="muted">해마다 같은 날</small></label><input class="input" type="date" name="day" value="${esc(a.day_date || "")}" required></div>
+      <button class="btn btn-ink btn-block" type="submit">저장</button>
+      <button class="btn btn-block btn-ghost danger" type="button" data-act="anniv-del" data-id="${esc(id)}">${icon("trash", 16)} 삭제</button>
+    </form>`, { onClose: closed });
+  $("[data-anniv-edit]", s.el).addEventListener("submit", async (e) => {
+    e.preventDefault();
+    s.close(true);
+    await act(() => rpc("upsert_item", { p_trip: T.id, p_item: { id, name: e.target.name.value, day_date: e.target.day.value } }), "고쳤어요");
   });
 }

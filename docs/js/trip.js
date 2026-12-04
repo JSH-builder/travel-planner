@@ -1,34 +1,34 @@
 /* 여행 화면 핵심: 진입·새로고침·전체 틀·클릭 처리 (화면별 내용은 trip-*.js) */
-import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612041851";
-import { onUploaded } from "./upload-queue.js?v=2612041851";
+import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612041900";
+import { onUploaded } from "./upload-queue.js?v=2612041900";
 onUploaded(() => T && reload().catch(() => {}));
 window.addEventListener("bg-uploaded", () => T && reload().catch(() => {}));
-import "./native.js?v=2612041851";
-import { sortAndUpload } from "./trip-sort.js?v=2612041851";
-import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612041851";
-import { prefetchImages } from "./offline.js?v=2612041851";
-import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612041851";
-import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612041851";
-import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612041851";
-import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612041851";
-import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612041851";
-import { icon } from "./icons.js?v=2612041851";
-import { isMaking, renderRecord } from "./record.js?v=2612041851";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041851";
+import "./native.js?v=2612041900";
+import { sortAndUpload } from "./trip-sort.js?v=2612041900";
+import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612041900";
+import { prefetchImages } from "./offline.js?v=2612041900";
+import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612041900";
+import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612041900";
+import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612041900";
+import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612041900";
+import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612041900";
+import { icon } from "./icons.js?v=2612041900";
+import { isMaking, renderRecord } from "./record.js?v=2612041900";
+import { askName, askYes, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041900";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041851";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041851";
-import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612041851";
-import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612041851";
-import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612041851";
-import { fillCommons, overview } from "./trip-overview.js?v=2612041851";
-import { openPrepEdit, prep } from "./trip-prep.js?v=2612041851";
-import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612041851";
-import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612041851";
-import { bindUs, feedTab, openCopyTo, openPost, openWishImport, usTab } from "./life.js?v=2612041851";
-import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612041851";
+} from "./util.js?v=2612041900";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041900";
+import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612041900";
+import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612041900";
+import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612041900";
+import { fillCommons, overview } from "./trip-overview.js?v=2612041900";
+import { openPrepEdit, prep } from "./trip-prep.js?v=2612041900";
+import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612041900";
+import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612041900";
+import { bindUs, feedTab, openAnniv, openCopyTo, openPost, openWishImport, usTab } from "./life.js?v=2612041900";
+import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612041900";
 
 export const $app = document.getElementById("app");
 export const TABS = [
@@ -263,8 +263,15 @@ document.addEventListener("click", async (e) => {
     case "post-edit": return openPost(id);
     case "copy-to": return openCopyTo(id);
     case "wish-import": return openWishImport();
+    case "anniv-edit": return openAnniv(id);
+    case "spot-edit": {
+      const box = document.querySelector(".sheet details.edit-box");
+      if (!box) return;
+      box.open = true;
+      return box.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     case "anniv-del":
-      if (!confirm("이 기념일을 뺄까요?")) return;
+      if (!(await askYes("이 기념일을 뺄까요?", { ok: "빼기" }))) return;
       return act(() => rpc("delete_item", { p_trip: T.id, p_item: id }), "뺐어요");
     case "cover-pick": closeSheet(); return openCoverPicker();
     case "set-cover": {
@@ -348,7 +355,8 @@ document.addEventListener("click", async (e) => {
       return act(() => rpc("set_done", { p_trip: T.id, p_item: id, p_done: !it.done, p_by: by }));
     }
     case "del-item": {
-      if (!confirm("삭제할까요? (올린 사진·영상은 앨범에 남아요)")) return;
+      if (!(await askYes(`'${itemById(id)?.name || ""}'을(를) 삭제할까요?
+올린 사진·영상은 앨범에 남아요.`))) return;
       const ext = (itemById(id)?.photos || []).map((p) => p.path);
       closeSheet();
       await act(async () => {
@@ -369,7 +377,7 @@ document.addEventListener("click", async (e) => {
     case "exp-add": return openExpense(null);
     case "exp-open": return openExpense(id);
     case "del-exp":
-      if (!confirm("이 지출을 삭제할까요?")) return;
+      if (!(await askYes("이 지출을 삭제할까요?"))) return;
       closeSheet();
       return act(() => rpc("delete_expense", { p_trip: T.id, p_exp: id }), "삭제했어요");
     case "budget-set": return openBudgetSettings();
@@ -381,7 +389,7 @@ document.addEventListener("click", async (e) => {
     case "ai-plan":
       return act(() => rpc("request_job", { p_trip: T.id, p_type: "plan", p_params: {} }), "AI 추천을 요청했어요");
     case "cancel-job":
-      if (!confirm("AI 작업을 취소할까요?")) return;
+      if (!(await askYes("AI 작업을 취소할까요?", { ok: "작업 취소" }))) return;
       return act(() => rpc("cancel_job", { p_trip: T.id }), "취소했어요");
     case "retry-job": {
       const job = trip().job || { type: "plan", params: {} };
@@ -410,7 +418,8 @@ document.addEventListener("click", async (e) => {
       return toast(`오프라인용 저장 완료 · 일정·스팟과 사진 ${n}장`);
     }
     case "delete-trip":
-      if (!confirm(`'${trip().title}' 여행을 삭제할까요? 스팟·사진·영상·지출까지 모두 지워지고 되돌릴 수 없어요.`)) return;
+      if (!(await askYes(`'${trip().title}' ${kindOf() === "date" ? "데이트" : "여행"}를 삭제할까요?
+갈 곳·사진·영상·지출까지 모두 지워지고 되돌릴 수 없어요.`))) return;
       try {
         await deleteFiles([...T.data.media.map((m) => m.path), ...T.data.items.flatMap((i) => (i.photos || []).map((p) => p.path)),
           ...(T.data.vouchers || []).map((v) => v.file_path)]);

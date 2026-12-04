@@ -1,10 +1,10 @@
 /* 여행 기록 만들기: 블로그 글(AI) + 여행 영상(브라우저에서 자동 제작) */
-import { fileUrl, rpc, uploadFile } from "./api.js?v=2612041851";
-import { icon } from "./icons.js?v=2612041851";
-import { tripApi } from "./trip.js?v=2612041851";
-import { askName } from "./ui.js?v=2612041851";
-import { $, dayLabel, esc, isSpot, linkify, phase, toast, tripDays } from "./util.js?v=2612041851";
-import { makeTripVideo, videoSupported } from "./video.js?v=2612041851";
+import { fileUrl, rpc, uploadFile } from "./api.js?v=2612041900";
+import { icon } from "./icons.js?v=2612041900";
+import { tripApi } from "./trip.js?v=2612041900";
+import { askName, askYes } from "./ui.js?v=2612041900";
+import { $, dayLabel, esc, isSpot, linkify, phase, toast, tripDays } from "./util.js?v=2612041900";
+import { makeTripVideo, videoSupported } from "./video.js?v=2612041900";
 
 const OPENCUT_URL = "https://opencut.app";
 let made = null; // 방금 만든 영상 {url, blob, ext, seconds}
@@ -234,7 +234,7 @@ document.addEventListener("click", async (e) => {
   const T = { data: tripApi.data() };
   switch (el.dataset.rec) {
     case "blog-make":
-      if (T.data.trip.blog && !confirm("블로그 글을 새로 쓸까요? 지금 글은 바뀌어요.")) return;
+      if (T.data.trip.blog && !(await askYes("블로그 글을 새로 쓸까요? 지금 글은 바뀌어요.", { ok: "새로 쓰기", danger: false }))) return;
       try {
         await rpc("request_job", { p_trip: tripApi.id(), p_type: "blog", p_params: {} });
         toast("블로그 글을 요청했어요");

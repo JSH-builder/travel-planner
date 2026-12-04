@@ -2,14 +2,14 @@
  * - 일정(확정 일정·스팟)마다 비용 → 지출로 자동 기록 (set_item_cost: 일정 하나당 지출 하나, 지우면 같이 지워짐)
  * - 스팟을 일정에 넣으면 필요한 할 일(예약·현금·티켓)을 자동으로 만들고, 일정에서 빼면 지움
  */
-import { rpc } from "./api.js?v=2612041851";
-import { autoLocked, isLocked } from "./trip-shift.js?v=2612041851";
-import { toMin } from "./geo.js?v=2612041851";
-import { icon } from "./icons.js?v=2612041851";
-import { openSheet } from "./ui.js?v=2612041851";
-import { $, CATS, dayLabel, esc, isSpot, md, toast, won } from "./util.js?v=2612041851";
-import { EXP_CATS, T, reload } from "./trip.js?v=2612041851";
-import { closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041851";
+import { rpc } from "./api.js?v=2612041900";
+import { autoLocked, isLocked } from "./trip-shift.js?v=2612041900";
+import { toMin } from "./geo.js?v=2612041900";
+import { icon } from "./icons.js?v=2612041900";
+import { askYes, openSheet } from "./ui.js?v=2612041900";
+import { $, CATS, dayLabel, esc, isSpot, md, toast, won } from "./util.js?v=2612041900";
+import { EXP_CATS, T, reload } from "./trip.js?v=2612041900";
+import { closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041900";
 
 export const costOf = (itemId) => T?.data.expenses.find((e) => e.item_id === itemId);
 
@@ -203,7 +203,7 @@ export async function unplan(id) {
   const msg = spot
     ? `'${i.name}'을(를) 일정에서 뺄까요? 스팟 목록에는 그대로 남아요.${c ? `\n넣어 둔 비용 ${won(c.amount)}원도 지출에서 빠져요.` : ""}`
     : `'${i.name}' 일정을 삭제할까요?${c ? `\n넣어 둔 비용 ${won(c.amount)}원도 지출에서 빠져요.` : ""}`;
-  if (!confirm(msg)) return;
+  if (!(await askYes(msg, { ok: spot ? "빼기" : "삭제" }))) return;
   try {
     if (c) await rpc("set_item_cost", { p_trip: T.id, p_item: id, p_amount: 0 });
     if (spot) await rpc("upsert_item", { p_trip: T.id, p_item: { id, day_date: "", time: "", end_time: "" } });
@@ -235,7 +235,9 @@ export function openTimelineMenu(id) {
       ${(T.data.vouchers || []).some((v) => v.item_id === id) ? `<button data-act="voucher-show" data-id="${id}">${icon("ticket", 20)}<span>바우처 보기<small>QR·예약 확인서</small></span></button>`
         : `<button data-act="voucher-box">${icon("ticket", 20)}<span>바우처 넣기<small>항공권·예약 메일·입장권·QR</small></span></button>`}
       ${spot ? `<button data-act="spot-open" data-id="${id}">${icon("info", 20)}<span>스팟 자세히 보기</span></button>` : ""}
-      <button class="danger" data-act="unplan" data-id="${id}">${icon(spot ? "x" : "trash", 20)}<span>${spot ? "일정에서 빼기<small>스팟 목록에는 남아요</small>" : "일정 삭제"}</span></button>
+      ${spot ? "" : `<button data-act="sched-open" data-id="${id}">${icon("pencil", 20)}<span>이름·장소·메모 고치기</span></button>`}
+      <button class="danger" data-act="unplan" data-id="${id}">${icon(spot ? "x" : "trash", 20)}<span>${spot ? "일정에서 빼기<small>갈 곳 목록에는 남아요</small>" : "일정 삭제"}</span></button>
+      ${spot ? `<button class="danger" data-act="del-item" data-id="${id}">${icon("trash", 20)}<span>완전히 삭제<small>갈 곳 목록에서도 지워요</small></span></button>` : ""}
     </div>`, { onClose: closed });
 }
 
