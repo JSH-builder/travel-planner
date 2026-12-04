@@ -1,38 +1,22 @@
 /* 지출 탭 (일정 비용 + 직접 기록한 지출 자동 합산) */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041819";
-import { icon } from "./icons.js?v=2612041819";
-import { isMaking, renderRecord } from "./record.js?v=2612041819";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041819";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041821";
+import { icon } from "./icons.js?v=2612041821";
+import { isMaking, renderRecord } from "./record.js?v=2612041821";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041821";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041819";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041819";
-import { EXP_CATS, T, reload } from "./trip.js?v=2612041819";
-import { act, closed, dayOptions, secHead, trip } from "./trip-shared.js?v=2612041819";
+} from "./util.js?v=2612041821";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041821";
+import { EXP_CATS, T, reload } from "./trip.js?v=2612041821";
+import { act, closed, dayOptions, secHead, trip } from "./trip-shared.js?v=2612041821";
 
 // ---------- 지출 ----------
-/** 동행 인원 (예: "조성희, 이승희" → 2, "친구 3명" → 3). 모르면 0 */
-function headcount(t) {
-  const c = (t.companions || "").trim();
-  if (!c) return 0;
-  const n = /(\d+)\s*명/.exec(c);
-  if (n) return Number(n[1]);
-  if (/혼자|나홀로/.test(c)) return 1;
-  const ko = { 둘: 2, 두: 2, 셋: 3, 세: 3, 넷: 4, 네: 4, 다섯: 5, 여섯: 6 };
-  const w = /(둘|셋|넷|다섯|여섯)이|(두|세|네|다섯|여섯)\s*(명|사람)/.exec(c);
-  if (w) return ko[w[1] || w[2]];
-  if (/커플|부부|연인/.test(c)) return 2;
-  const names = c.split(/[,，·/&]|\s+그리고\s+|\s+와\s+|\s+과\s+/).map((x) => x.trim()).filter(Boolean);
-  return names.length > 1 ? names.length : 0;
-}
-
 export function budget() {
   const t = trip();
   const b = t.budget || {};
   const ex = T.data.expenses;
   const spent = ex.reduce((a, e) => a + e.amount, 0);
-  const people = headcount(t);
   const fromPlan = ex.filter((e) => e.item_id).reduce((a, e) => a + e.amount, 0);
   const byCat = Object.entries(EXP_CATS).map(([k, [l, ic]]) => [l, ic, ex.filter((e) => (e.category || "etc") === k).reduce((a, e) => a + e.amount, 0)]).filter(([, , v]) => v);
   const groups = {};
@@ -44,7 +28,7 @@ export function budget() {
     <div class="money">
       <p class="eyebrow">TOTAL SPENT</p>
       <p class="big">${won(spent)}<small>원</small></p>
-      <p class="money-sub">${people ? `<span>1인 약 ${won(Math.round(spent / people))}원 · ${people}명</span>` : "<span></span>"}
+      <p class="money-sub"><span>${T.data.trip.kind === "trip" ? "" : "데이트 통장"}</span>
         ${fromPlan ? `<span>일정 비용 ${won(fromPlan)}원 포함</span>` : ""}</p>
     </div>
     <div class="btn-row"><button class="btn btn-ink grow" data-act="exp-add">${icon("plus", 18)} 지출 기록</button>
@@ -63,7 +47,7 @@ export function budget() {
       <p class="list-hd"><span>${k ? dayLabel(k) : "날짜 없음"}</span><span>${won(groups[k].reduce((a, e) => a + e.amount, 0))}원</span></p>
       <ul class="list">${groups[k].map((e) => `<li data-act="${e.item_id ? "cost" : "exp-open"}" data-id="${e.item_id || e.id}">
         <span class="list-ic">${icon((EXP_CATS[e.category] || EXP_CATS.etc)[1], 18)}</span>
-        <span class="grow">${esc(itemName(e))}<small>${e.item_id ? `<em class="tag-plan">일정</em> ` : ""}${esc(e.by_name || "")}</small></span><b>${won(e.amount)}</b></li>`).join("")}</ul>`).join("")}</section>`
+        <span class="grow">${esc(itemName(e))}<small>${e.item_id ? `<em class="tag-plan">일정</em>` : ""}</small></span><b>${won(e.amount)}</b></li>`).join("")}</ul>`).join("")}</section>`
       : `<p class="muted center">쓴 돈을 기록하거나 일정에 비용을 넣으면 여기서 자동으로 합산돼요.</p>`}`;
 }
 
