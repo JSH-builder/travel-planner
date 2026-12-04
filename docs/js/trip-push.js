@@ -3,10 +3,10 @@
  * - 소유자 PC 작업기가 일정 시간에 맞춰 보냄 (비행기 3시간 전, 페리·공연 1시간 전, 일정 30분 전, 스팟 15분 전, 전날 밤 21시 요약)
  * - 여행을 열 때마다 시간대를 갱신 → 해외에 도착하면 현지 시간으로 알림
  */
-import { CFG, rpc } from "./api.js?v=2612041900";
-import { icon } from "./icons.js?v=2612041900";
-import { esc, store, toast } from "./util.js?v=2612041900";
-import { T } from "./trip.js?v=2612041900";
+import { CFG, rpc } from "./api.js?v=2612041902";
+import { icon } from "./icons.js?v=2612041902";
+import { esc, store, toast } from "./util.js?v=2612041902";
+import { T } from "./trip.js?v=2612041902";
 
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!CFG.vapid;
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "";
@@ -142,15 +142,37 @@ export async function refreshPush() {
 export async function fillPush(root) {
   const el = root.querySelector("[data-push]");
   if (!el || !T) return;
-  const st = await pushState();
-  if (st === "unsupported") return (el.hidden = true);
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let st = await pushState();
+  // 아이폰: 사파리 그대로는 알림이 안 되고, '홈 화면에 추가'한 앱에서만 됨
+  if (st === "unsupported") {
+    if (!ios || standalone) return (el.hidden = true);
+    el.hidden = false;
+    el.className = "push-bar off";
+    el.innerHTML = `${icon("bell", 16)}<span class="grow"><b>알림을 받으려면 홈 화면에 추가</b><small>사파리 공유 버튼 → '홈 화면에 추가' → 홈 화면 아이콘으로 열기</small></span>
+      <button class="chip-btn strong sm" data-act="install">방법</button>`;
+    return;
+  }
+  // 일상(우리) 탭: 기념일 알림은 알림을 켠 모든 휴대폰에 가므로, 어디서든 켜져 있으면 '켜짐'
+  const life = T.data.trip.kind === "life";
+  if (life && st === "off" && (await currentSub().catch(() => null))) st = "on";
   el.hidden = false;
   el.className = `push-bar ${st}`;
+  if (life) {
+    el.innerHTML = st === "on"
+      ? `${icon("bell", 16)}<span class="grow"><b>알림 켜짐</b><small>기념일 전날 밤 9시 · 그날의 기억 아침 9시</small></span>`
+      : st === "denied"
+        ? `${icon("bell", 16)}<span class="grow"><b>알림이 차단돼 있어요</b><small>${ios ? "아이폰 설정 → 알림 → 여행 노트에서 허용" : "크롬 ⋮ → 설정 → 사이트 설정 → 알림에서 허용"}</small></span>`
+        : `${icon("bell", 16)}<span class="grow"><b>기념일 알림 받기</b><small>전날 밤 9시에 알려 드려요 · 앱을 닫아 둬도 와요</small></span>
+           <button class="chip-btn strong sm" data-act="push-on">켜기</button>`;
+    return;
+  }
   el.innerHTML = st === "on"
     ? `${icon("bell", 16)}<span class="grow"><b>일정 알림 켜짐</b><small>${esc(tz())} 시간 기준 · 비행기 3시간·페리·공연 1시간·일정 30분·스팟 15분 전</small></span>
        <button class="chip-btn sm" data-act="push-off">끄기</button>`
     : st === "denied"
-      ? `${icon("bell", 16)}<span class="grow"><b>알림이 차단돼 있어요</b><small>크롬 ⋮ → 설정 → 사이트 설정 → 알림에서 허용해 주세요</small></span>`
+      ? `${icon("bell", 16)}<span class="grow"><b>알림이 차단돼 있어요</b><small>${ios ? "아이폰 설정 → 알림 → 여행 노트에서 허용해 주세요" : "크롬 ⋮ → 설정 → 사이트 설정 → 알림에서 허용해 주세요"}</small></span>`
       : `${icon("bell", 16)}<span class="grow"><b>일정 시간에 알림 받기</b><small>앱을 닫아 둬도 휴대폰으로 알려 드려요</small></span>
        <button class="chip-btn strong sm" data-act="push-on">켜기</button>`;
 }

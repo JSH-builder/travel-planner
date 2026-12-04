@@ -1057,3 +1057,4 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .mini-acts .link { font-size: 13.5px; }
 .plain-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sheet-cta { position: sticky; bottom: 0; margin: 12px calc(-1 * var(--pad)) 0; padding: 12px var(--pad) calc(12px + var(--safe-b)); background: var(--paper); border-top: 1px solid var(--line); }
+.tab-us .us-push { margin: 0 var(--pad) 12px; }

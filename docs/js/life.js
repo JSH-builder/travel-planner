@@ -1,12 +1,12 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612041900";
-import { icon } from "./icons.js?v=2612041900";
-import { askName, askYes, closeSheet, isInstalled, openSheet } from "./ui.js?v=2612041900";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612041900";
-import { T, reload } from "./trip.js?v=2612041900";
-import { pickAndUpload } from "./trip-album.js?v=2612041900";
-import { thumbTile } from "./trip-schedule.js?v=2612041900";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041900";
+import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612041902";
+import { icon } from "./icons.js?v=2612041902";
+import { askName, askYes, closeSheet, isInstalled, openSheet } from "./ui.js?v=2612041902";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612041902";
+import { T, reload } from "./trip.js?v=2612041902";
+import { pickAndUpload } from "./trip-album.js?v=2612041902";
+import { thumbTile } from "./trip-schedule.js?v=2612041902";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041902";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -261,6 +261,7 @@ export function usTab() {
   const ev = upcoming(us, annivs, today, 8);
   return `<div class="spots-hd"><p class="eyebrow">US</p><h1>우리</h1>
       ${us.since ? `<p class="dday-big">${dayN(us.since, today).toLocaleString("ko-KR")}<small>일째</small></p>` : `<p class="muted">처음 사귄 날을 넣어 주세요. 그날이 1일이에요.</p>`}</div>
+    <div class="us-push" data-push hidden></div>
     <form class="stack acct-sec" data-us>
       <div class="field"><label>사귄 날</label><input class="input" type="date" name="since" value="${esc(us.since || "")}" required></div>
       <div class="grid2">
