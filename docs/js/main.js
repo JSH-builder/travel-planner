@@ -1,13 +1,13 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041411";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041411";
-import { icon } from "./icons.js?v=2612041411";
-import { openTrip, stop } from "./trip.js?v=2612041411";
-import { isInstalled, openInstallGuide } from "./ui.js?v=2612041411";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041411";
-import { lazyWiki } from "./wiki.js?v=2612041411";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041411";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041411";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041413";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041413";
+import { icon } from "./icons.js?v=2612041413";
+import { openTrip, stop } from "./trip.js?v=2612041413";
+import { isInstalled, openInstallGuide } from "./ui.js?v=2612041413";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041413";
+import { lazyWiki } from "./wiki.js?v=2612041413";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041413";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041413";
 
 const $app = document.getElementById("app");
 
@@ -232,14 +232,16 @@ async function login() {
   });
   $("[data-login]").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const key = e.target.key.value.trim();
+    const key = e.target.key.value.trim().replace(/\s+/g, ""); // 붙여 넣을 때 섞인 빈칸·줄바꿈 제거
+    const before = ownerKey();
     try {
+      store("ownerKey", key); // 잠금(_gate)이 요청 머리글의 소유자 키로 확인하므로 먼저 넣고 확인
       await rpc("list_trips", { p_owner_key: key });
-      store("ownerKey", key);
       toast("로그인했어요");
       location.hash = "#/";
     } catch (err) {
-      toast(err.message);
+      store("ownerKey", before || null); // 틀린 키면 되돌림
+      toast(/로그인이 필요|소유자 키/.test(err.message) ? "소유자 키가 맞지 않아요. 다시 복사해 붙여 넣어 주세요" : err.message);
     }
   });
 }
