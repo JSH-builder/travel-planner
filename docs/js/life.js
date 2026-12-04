@@ -1,12 +1,12 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612041902";
-import { icon } from "./icons.js?v=2612041902";
-import { askName, askYes, closeSheet, isInstalled, openSheet } from "./ui.js?v=2612041902";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612041902";
-import { T, reload } from "./trip.js?v=2612041902";
-import { pickAndUpload } from "./trip-album.js?v=2612041902";
-import { thumbTile } from "./trip-schedule.js?v=2612041902";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041902";
+import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612050850";
+import { icon } from "./icons.js?v=2612050850";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612050850";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612050850";
+import { T, reload } from "./trip.js?v=2612050850";
+import { pickAndUpload } from "./trip-album.js?v=2612050850";
+import { thumbTile } from "./trip-schedule.js?v=2612050850";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612050850";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -16,6 +16,7 @@ const addDays = (s, n) => iso(new Date(parse(s).getTime() + n * DAY));
 const diff = (a, b) => Math.round((parse(b) - parse(a)) / DAY);
 
 export const lifeId = () => store("lifeId");
+const LOADING = `<div class="loading sheet-loading"><div class="spinner"></div></div>`;
 
 // ---------- 날짜 계산: 사귄 날 = 1일 ----------
 export const dayN = (since, today = todayISO()) => diff(since, today) + 1;
@@ -305,12 +306,15 @@ const COPY = ["category", "name", "area", "note", "price", "reservation_needed",
 export async function openCopyTo(id) {
   const it = itemById(id);
   if (!it || !isSpot(it)) return;
+  openSheet(LOADING);
   let list = [];
   try {
     list = await ownerRpc("list_trips");
   } catch (e) {
+    closeSheet();
     return toast(e.message);
   }
+  if (!sheetIsOpen()) return; // 기다리는 동안 닫음
   const today = todayISO();
   const soon = list.filter((t) => t.id !== T.id && (!t.start_date || (t.end_date || t.start_date) >= today))
     .sort((a, b) => (a.start_date || "9").localeCompare(b.start_date || "9"));
@@ -352,6 +356,7 @@ export async function openWishImport() {
   const here = T.id;
   let life = lifeId();
   let wish = [];
+  openSheet(LOADING);
   try {
     if (!life) {
       life = (await rpc("life_home", { p_today: todayISO() })).life;
@@ -359,8 +364,10 @@ export async function openWishImport() {
     }
     wish = ((await rpc("get_trip", { p_trip: life }))?.items || []).filter(isSpot);
   } catch (e) {
+    closeSheet();
     return toast(e.message);
   }
+  if (!sheetIsOpen()) return;
   const have = new Set(T.data.items.filter(isSpot).map((i) => i.name.trim()));
   const list = wish.sort((a, b) => Number(a.done) - Number(b.done) || (b.created_at || "").localeCompare(a.created_at || ""));
   const s = openSheet(`<p class="eyebrow">FROM WISHLIST</p><h2 class="sheet-title">찜한 곳에서 불러오기</h2>
@@ -384,7 +391,7 @@ export async function openWishImport() {
     go.disabled = true;
     const by = await askName();
     let ok = 0;
-    for (const id of picked()) {
+    await Promise.all(picked().map(async (id) => { // 한꺼번에 담기
       const it = wish.find((w) => w.id === id);
       const p = Object.fromEntries(COPY.filter((k) => it[k] != null && it[k] !== "").map((k) => [k, it[k]]));
       try {
@@ -393,7 +400,7 @@ export async function openWishImport() {
       } catch (e) {
         toast(`${it.name}: ${e.message}`);
       }
-    }
+    }));
     s.close(true);
     if (ok) toast(`${ok}곳을 담았어요`);
     if (T?.id === here) await reload();

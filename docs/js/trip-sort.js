@@ -5,13 +5,13 @@
  * - 올리기 전에 미리보기에서 사진마다 일정을 바꿀 수 있다
  * - 촬영 시각은 카메라의 현지 시각이라 일정의 현지 시각과 그대로 비교한다
  */
-import { toHHMM, toMin } from "./geo.js?v=2612041902";
-import { icon } from "./icons.js?v=2612041902";
-import { askName, closeSheet, openSheet } from "./ui.js?v=2612041902";
-import { dayLabel, esc, isSpot, toast } from "./util.js?v=2612041902";
-import { T } from "./trip.js?v=2612041902";
-import { closed, days, trip } from "./trip-shared.js?v=2612041902";
-import { enqueue } from "./upload-queue.js?v=2612041902";
+import { toHHMM, toMin } from "./geo.js?v=2612050850";
+import { icon } from "./icons.js?v=2612050850";
+import { askName, closeSheet, openSheet } from "./ui.js?v=2612050850";
+import { dayLabel, esc, isSpot, toast } from "./util.js?v=2612050850";
+import { T } from "./trip.js?v=2612050850";
+import { closed, days, trip } from "./trip-shared.js?v=2612050850";
+import { enqueue } from "./upload-queue.js?v=2612050850";
 
 // ---------- 촬영 시각 읽기 ----------
 function parseTiff(v, t) {

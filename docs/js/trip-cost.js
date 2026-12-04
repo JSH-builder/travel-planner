@@ -2,14 +2,14 @@
  * - 일정(확정 일정·스팟)마다 비용 → 지출로 자동 기록 (set_item_cost: 일정 하나당 지출 하나, 지우면 같이 지워짐)
  * - 스팟을 일정에 넣으면 필요한 할 일(예약·현금·티켓)을 자동으로 만들고, 일정에서 빼면 지움
  */
-import { rpc } from "./api.js?v=2612041902";
-import { autoLocked, isLocked } from "./trip-shift.js?v=2612041902";
-import { toMin } from "./geo.js?v=2612041902";
-import { icon } from "./icons.js?v=2612041902";
-import { askYes, openSheet } from "./ui.js?v=2612041902";
-import { $, CATS, dayLabel, esc, isSpot, md, toast, won } from "./util.js?v=2612041902";
-import { EXP_CATS, T, reload } from "./trip.js?v=2612041902";
-import { closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612041902";
+import { rpc } from "./api.js?v=2612050850";
+import { autoLocked, isLocked } from "./trip-shift.js?v=2612050850";
+import { toMin } from "./geo.js?v=2612050850";
+import { icon } from "./icons.js?v=2612050850";
+import { askYes, openSheet } from "./ui.js?v=2612050850";
+import { $, CATS, dayLabel, esc, isSpot, md, toast, won } from "./util.js?v=2612050850";
+import { EXP_CATS, T, reload, render } from "./trip.js?v=2612050850";
+import { closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612050850";
 
 export const costOf = (itemId) => T?.data.expenses.find((e) => e.item_id === itemId);
 
@@ -161,34 +161,30 @@ export async function syncTodosOnOpen() {
 export async function syncAutoTodos() {
   const want = wanted();
   const have = T.data.items.filter((i) => i.category === "todo" && (i.search_query || "").startsWith("auto:"));
-  let n = 0;
+  const jobs = [];
   for (const t of have) {
     if (!want.has(t.search_query)) {
-      if (!t.done) {
-        await rpc("delete_item", { p_trip: T.id, p_item: t.id }).catch(() => {});
-        n++;
-      }
+      if (!t.done) jobs.push(rpc("delete_item", { p_trip: T.id, p_item: t.id }));
     } else if (t.name !== want.get(t.search_query) && !t.done) {
-      await rpc("upsert_item", { p_trip: T.id, p_item: { id: t.id, name: want.get(t.search_query) } }).catch(() => {});
-      n++;
+      jobs.push(rpc("upsert_item", { p_trip: T.id, p_item: { id: t.id, name: want.get(t.search_query) } }));
     }
     want.delete(t.search_query);
   }
-  for (const [key, name] of want) {
-    await rpc("upsert_item", { p_trip: T.id, p_item: { category: "todo", name, search_query: key }, p_by: "자동" }).catch(() => {});
-    n++;
-  }
-  return n;
+  for (const [key, name] of want) jobs.push(rpc("upsert_item", { p_trip: T.id, p_item: { category: "todo", name, search_query: key }, p_by: "자동" }));
+  await Promise.all(jobs.map((j) => j.catch(() => {}))); // 한꺼번에 (하나씩 기다리지 않게)
+  return jobs.length;
 }
 
 /** 일정에 넣거나 바꾼 뒤: 비용 날짜 맞추고 할 일 갱신 → 알림 */
-export async function afterScheduleChange(id) {
+export async function afterScheduleChange(id, { local = false } = {}) {
   if (id) await syncCostDay(id);
   const before = T.data.items.filter((i) => i.category === "todo").length;
-  await reload();
+  // local: 화면의 데이터를 이미 바꿔 둔 경우 → 바로 그리고, 서버에서는 마지막에 한 번만 받기
+  if (local) render();
+  else await reload();
   const n = await syncAutoTodos();
+  if (n || local) await reload();
   if (n) {
-    await reload();
     const after = T.data.items.filter((i) => i.category === "todo").length;
     toast(after > before ? `할 일 ${after - before}개를 자동으로 추가했어요` : "할 일을 일정에 맞게 고쳤어요");
   }
@@ -212,7 +208,9 @@ export async function unplan(id) {
   } catch (e) {
     return toast(e.message);
   }
-  await afterScheduleChange(null);
+  if (spot) Object.assign(i, { day_date: null, time: "", end_time: "" });
+  else T.data.items = T.data.items.filter((x) => x.id !== id);
+  await afterScheduleChange(null, { local: true });
 }
 
 /** 타임라인에서 시간을 누르면: 시간 바꾸기 · 비용 · 일정에서 빼기 */

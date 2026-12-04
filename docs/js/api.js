@@ -1,8 +1,8 @@
 /* Supabase 연결: RPC 호출, 사진·영상 업로드 */
-import * as off from "./offline.js?v=2612041902";
-import { store } from "./util.js?v=2612041902";
-import { accessToken, refresh, signedIn } from "./auth.js?v=2612041902";
-import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612041902";
+import * as off from "./offline.js?v=2612050850";
+import { store } from "./util.js?v=2612050850";
+import { accessToken, refresh, signedIn } from "./auth.js?v=2612050850";
+import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612050850";
 
 export const CFG = window.TRAVEL_CONFIG || {};
 export const MAX_VIDEO_MB = 50; // Supabase 저장소 한도 (사진·영상은 이제 구글 드라이브라 바우처 등에만 해당)
@@ -50,8 +50,29 @@ async function send(fn, params, retried = false) {
   return data;
 }
 
+// 버튼을 누르고 서버를 기다리는 동안 화면 맨 위에 얇은 막대 (반응이 없어 보이지 않게). 백그라운드 확인은 제외
+const QUIET = new Set(["trip_rev", "worker_status"]);
+let busyN = 0;
+let busyT = 0;
+function busy(d) {
+  busyN = Math.max(0, busyN + d);
+  clearTimeout(busyT);
+  if (busyN) busyT = setTimeout(() => document.body.classList.add("net-busy"), 120);
+  else document.body.classList.remove("net-busy");
+}
+
 /** Supabase 함수 호출. 연결이 없으면 저장본을 보여 주고, 가능한 변경은 모아 뒀다가 연결되면 보낸다 (offline.js) */
 export async function rpc(fn, params = {}) {
+  if (QUIET.has(fn)) return rpcInner(fn, params);
+  busy(1);
+  try {
+    return await rpcInner(fn, params);
+  } finally {
+    busy(-1);
+  }
+}
+
+async function rpcInner(fn, params) {
   if (fn === "get_trip" && off.pendingCount()) {
     const left = await off.flush(send);
     if (left) {

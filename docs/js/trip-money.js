@@ -1,15 +1,15 @@
 /* 지출 탭 (일정 비용 + 직접 기록한 지출 자동 합산) */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041902";
-import { icon } from "./icons.js?v=2612041902";
-import { isMaking, renderRecord } from "./record.js?v=2612041902";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041902";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612050850";
+import { icon } from "./icons.js?v=2612050850";
+import { isMaking, renderRecord } from "./record.js?v=2612050850";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612050850";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041902";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041902";
-import { EXP_CATS, T, reload } from "./trip.js?v=2612041902";
-import { act, closed, dayOptions, secHead, trip } from "./trip-shared.js?v=2612041902";
+} from "./util.js?v=2612050850";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612050850";
+import { EXP_CATS, T, reload } from "./trip.js?v=2612050850";
+import { act, closed, dayOptions, secHead, trip } from "./trip-shared.js?v=2612050850";
 
 // ---------- 지출 ----------
 export function budget() {

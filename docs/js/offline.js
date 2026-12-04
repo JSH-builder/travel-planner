@@ -48,6 +48,10 @@ export function remember(fn, params, data) {
   if (fn === "get_trip" && data) {
     // 아직 못 보낸 변경이 있으면 서버 값 위에 다시 얹어서 저장 (보낸 뒤에야 서버에 반영되므로)
     const out = load(KEY_OUTBOX, []).filter((o) => o.params.p_trip === params.p_trip);
+    if (!out.length) {
+      setTimeout(() => save(KEY_TRIP(params.p_trip), data), 0);
+      return data;
+    }
     const copy = JSON.parse(JSON.stringify(data));
     out.forEach((o) => applyLocal(copy, o.fn, o.params, o.localId));
     save(KEY_TRIP(params.p_trip), copy);
