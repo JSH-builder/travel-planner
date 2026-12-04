@@ -1,17 +1,18 @@
 /* 앨범 탭 + 사진 보기·표지 고르기·올리기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041317";
-import { enqueue } from "./upload-queue.js?v=2612041317";
-import { icon } from "./icons.js?v=2612041317";
-import { isMaking, renderRecord } from "./record.js?v=2612041317";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041317";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612041400";
+import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612041400";
+import { enqueue } from "./upload-queue.js?v=2612041400";
+import { icon } from "./icons.js?v=2612041400";
+import { isMaking, renderRecord } from "./record.js?v=2612041400";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612041400";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612041317";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041317";
-import { T, header, reload } from "./trip.js?v=2612041317";
-import { thumbTile } from "./trip-schedule.js?v=2612041317";
-import { act, closed, days, itemById, spots, trip } from "./trip-shared.js?v=2612041317";
+} from "./util.js?v=2612041400";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612041400";
+import { T, header, reload } from "./trip.js?v=2612041400";
+import { thumbTile } from "./trip-schedule.js?v=2612041400";
+import { act, closed, days, itemById, spots, trip } from "./trip-shared.js?v=2612041400";
 
 // ---------- 앨범 ----------
 export function album() {
@@ -78,6 +79,22 @@ export function openCoverPicker() {
 
 /** 파일 고르기 → 올리기 → 앨범·카드에 연결. onUploaded(마지막 사진 경로)는 올린 뒤 추가 처리 */
 export function pickAndUpload({ itemId = null, day = null, photoOnly = false, multiple = true, onUploaded = null } = {}) {
+  // 안드로이드 앱: 고르기·업로드를 안드로이드가 (앱을 닫아도 끝까지)
+  if (bg() && !onUploaded) {
+    (async () => {
+      try {
+        const files = await nativePick();
+        if (!files.length) return;
+        const by = await askName();
+        const fallbackDay = day || (phase(trip()).kind === "during" ? todayISO() : null);
+        await nativeEnqueue(files.map((f) => ({ ...f, thumb: undefined, trip: T.id, title: trip().title, item: itemId, day: itemId ? null : fallbackDay, by })));
+        toast(`${files.length}개를 올리기 시작했어요 · 앱을 닫아도 끝까지 올라가요`);
+      } catch (e) {
+        toast(e.message);
+      }
+    })();
+    return;
+  }
   const input = document.createElement("input");
   input.type = "file";
   input.accept = photoOnly ? "image/*" : "image/*,video/*";

@@ -1,0 +1,16 @@
+{
+  "name": "travel-note-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "여행 노트 안드로이드 앱 (화면은 웹사이트, 업로드는 안드로이드 백그라운드)",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/core": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}

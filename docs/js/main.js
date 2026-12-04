@@ -1,13 +1,13 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041317";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041317";
-import { icon } from "./icons.js?v=2612041317";
-import { openTrip, stop } from "./trip.js?v=2612041317";
-import { isInstalled, openInstallGuide } from "./ui.js?v=2612041317";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041317";
-import { lazyWiki } from "./wiki.js?v=2612041317";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041317";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041317";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612041400";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612041400";
+import { icon } from "./icons.js?v=2612041400";
+import { openTrip, stop } from "./trip.js?v=2612041400";
+import { isInstalled, openInstallGuide } from "./ui.js?v=2612041400";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612041400";
+import { lazyWiki } from "./wiki.js?v=2612041400";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612041400";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612041400";
 
 const $app = document.getElementById("app");
 
@@ -113,7 +113,9 @@ function landing() {
     <p class="eyebrow">TRAVEL JOURNAL</p>
     <h1 class="display">함께 떠나는<br>여행 노트</h1>
     <p class="muted">함께 쓰는 구글 계정으로 로그인해 주세요.</p>
-    <button class="btn btn-ink btn-block google-btn" data-google-login style="margin-top:20px">${icon("user", 18)} Google로 로그인</button>
+    ${window.Capacitor?.isNativePlatform?.() ? `<a class="btn btn-ink btn-block" href="#/login" style="margin-top:20px">${icon("key", 18)} 소유자 키로 로그인</a>
+      <p class="hint">앱에서는 소유자 키로 로그인해요 (PC의 '소유자 키 복사.bat'으로 복사)</p>`
+      : `<button class="btn btn-ink btn-block google-btn" data-google-login style="margin-top:20px">${icon("user", 18)} Google로 로그인</button>`}
     ${loginError()}
     ${recent.length ? `<section class="sec">${secHead("최근 본 여행", "RECENT")}<ul class="list">${recent.map((r) =>
       `<li><a href="#/trip/${esc(r.id)}"><span class="grow">${esc(r.title)}</span>${icon("next", 18)}</a></li>`).join("")}</ul></section>` : ""}

@@ -5,13 +5,13 @@
  * - 올리기 전에 미리보기에서 사진마다 일정을 바꿀 수 있다
  * - 촬영 시각은 카메라의 현지 시각이라 일정의 현지 시각과 그대로 비교한다
  */
-import { toHHMM, toMin } from "./geo.js?v=2612041317";
-import { icon } from "./icons.js?v=2612041317";
-import { askName, closeSheet, openSheet } from "./ui.js?v=2612041317";
-import { dayLabel, esc, isSpot, toast } from "./util.js?v=2612041317";
-import { T } from "./trip.js?v=2612041317";
-import { closed, days, trip } from "./trip-shared.js?v=2612041317";
-import { enqueue } from "./upload-queue.js?v=2612041317";
+import { toHHMM, toMin } from "./geo.js?v=2612041400";
+import { icon } from "./icons.js?v=2612041400";
+import { askName, closeSheet, openSheet } from "./ui.js?v=2612041400";
+import { dayLabel, esc, isSpot, toast } from "./util.js?v=2612041400";
+import { T } from "./trip.js?v=2612041400";
+import { closed, days, trip } from "./trip-shared.js?v=2612041400";
+import { enqueue } from "./upload-queue.js?v=2612041400";
 
 // ---------- 촬영 시각 읽기 ----------
 function parseTiff(v, t) {
@@ -94,6 +94,26 @@ const short = (n) => String(n || "").replace(/\s*[(（].*$/, "");
 
 /** 여러 장 골라서 일정에 맞춰 올리기 */
 export function sortAndUpload() {
+  if (bg()) {
+    (async () => {
+      try {
+        const files = await nativePick();
+        if (!files.length) return;
+        const tripDays = new Set(days());
+        const rows = files.map((nf) => {
+          const t = nf.date ? { date: nf.date, min: nf.min, sure: !!nf.sure } : null;
+          const inTrip = t && tripDays.has(t.date);
+          const it = inTrip ? matchItem(t.date, t.min) : null;
+          return { nf, t, day: inTrip ? t.date : "", item: it?.id || "", url: nf.thumb || "" };
+        });
+        rows.sort((a, b) => (a.day + toHHMM(a.t?.min ?? 0)).localeCompare(b.day + toHHMM(b.t?.min ?? 0)));
+        review(rows);
+      } catch (e) {
+        toast(e.message);
+      }
+    })();
+    return;
+  }
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/*,video/*";
@@ -134,12 +154,13 @@ function review(rows) {
     <h2 class="sheet-title">${rows.length}개 중 ${matched}개를 일정에 붙였어요</h2>
     <p class="muted">찍은 시각으로 고른 거예요. 다르면 바꿔 주세요. <small>(<b>추정</b> = 사진에 촬영 시각이 없어 파일 시각으로 고른 것)</small></p>
     <ul class="sort-list">${rows.map((r, k) => `<li>
-      ${r.f.type.startsWith("video/") ? `<video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${r.url}" alt="">`}
+      ${r.nf ? (r.url ? `<img src="${r.url}" alt="">` : `<span class="sort-ph">${icon(r.nf.mime?.startsWith("video/") ? "play" : "image", 22)}</span>`)
+        : r.f.type.startsWith("video/") ? `<video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${r.url}" alt="">`}
       <div class="grow"><small class="muted">${r.t ? `${esc(dayLabel(r.t.date))} ${toHHMM(r.t.min)}${r.t.sure ? "" : " · <b>추정</b>"}` : "시각 모름"}</small>
         <select class="input" data-row="${k}">${options(r)}</select></div></li>`).join("")}</ul>
     <button class="btn btn-ink btn-block" data-sort-go>${icon("upload", 18)} ${rows.length}개 올리기</button>`, {
     onClose: () => {
-      rows.forEach((r) => URL.revokeObjectURL(r.url));
+      rows.forEach((r) => r.f && URL.revokeObjectURL(r.url));
       closed();
     },
   });
@@ -154,6 +175,18 @@ function review(rows) {
   s.el.querySelector("[data-sort-go]").addEventListener("click", async (e) => {
     e.target.disabled = true;
     const by = await askName();
+    if (rows[0]?.nf) {
+      // 안드로이드 앱: 앱을 닫아도 끝까지
+      try {
+        await nativeEnqueue(rows.map((r) => ({ ...r.nf, thumb: undefined, trip: T.id, title: trip().title, item: r.item || null, day: r.day || null, by })));
+        closeSheet();
+        toast(`${rows.length}개를 올리기 시작했어요 · 앱을 닫아도 끝까지 올라가요`);
+      } catch (err) {
+        toast(err.message);
+        e.target.disabled = false;
+      }
+      return;
+    }
     // 대기열로: 앱을 내리거나 화면을 꺼도 계속 올라가요 (끊기면 그 파일만 다시)
     await enqueue(rows.map((r) => ({ file: r.f, trip: T.id, title: trip().title, item: r.item || null, day: r.day || null, by })));
     closeSheet();

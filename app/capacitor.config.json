@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.jshbuilder.travelnote",
+  "appName": "여행 노트",
+  "webDir": "www",
+  "server": {
+    "url": "https://jsh-builder.github.io/travel-planner/",
+    "cleartext": false,
+    "allowNavigation": ["jsh-builder.github.io", "ioobclcgwlzgtguwelwt.supabase.co"]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
