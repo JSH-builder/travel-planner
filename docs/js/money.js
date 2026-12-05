@@ -1,8 +1,8 @@
 /* 우리 통장: 희희락락 가계부 시트(구글 시트)와 연동 — 자산 현황 · 통장별 내역 · 추가/수정/삭제는 시트에 바로 */
-import { icon } from "./icons.js?v=2612060545";
-import { askYes, closeSheet, openSheet, sheetIsOpen } from "./ui.js?v=2612060545";
-import { $, esc, store, toast, todayISO, won } from "./util.js?v=2612060545";
-import { driveFn } from "./drive.js?v=2612060545";
+import { icon } from "./icons.js?v=2612060554";
+import { askYes, closeSheet, openSheet, sheetIsOpen } from "./ui.js?v=2612060554";
+import { $, esc, store, toast, todayISO, won } from "./util.js?v=2612060554";
+import { driveFn } from "./drive.js?v=2612060554";
 
 const $app = document.getElementById("app");
 let L = null; // 시트 내용 {url, cats, tabs:[{title, account, balance, rows}]}
@@ -119,8 +119,9 @@ $app.addEventListener("click", async (e) => {
 });
 
 /** 추가·고치기: 지출을 고르면 금액 앞에 '-'를 알아서 붙여 시트에 적음 */
-function openForm(r) {
-  const t = L.tabs[sel];
+function openForm(r, opts = {}) {
+  const ti = opts.tabIndex ?? sel;
+  const t = L.tabs[ti];
   const spendCats = (L.cats || []).filter((c) => c !== "입금");
   const out = r ? r.amount < 0 : true;
   const subs = [...new Set(t.rows.filter((x) => !x.head).map((x) => x.sub).filter(Boolean))].slice(-60);
@@ -133,16 +134,23 @@ function openForm(r) {
       <div class="field" data-cats ${out ? "" : "hidden"}><label>대분류</label><div class="chips">${spendCats.map((c) => `<label class="chip-radio">
         <input type="radio" name="cat" value="${esc(c)}" ${(r ? r.cat === c : c === spendCats[0]) ? "checked" : ""}><span>${esc(c)}</span></label>`).join("")}</div></div>
       <div class="grid2">
-        <div class="field"><label>날짜</label><input class="input" type="date" name="date" required value="${r ? isoOf(r.ym, r.day) : todayISO()}"></div>
+        <div class="field"><label>날짜</label><input class="input" type="date" name="date" required value="${r ? isoOf(r.ym, r.day) : opts.date || todayISO()}"></div>
         <div class="field"><label>소분류</label><input class="input" name="sub" maxlength="100" list="ledger-subs" value="${esc(r?.sub || "")}" placeholder="예: 스타벅스"></div>
       </div>
-      <div class="field"><label>내용</label><input class="input" name="memo" maxlength="100" list="ledger-memos" value="${esc(r?.memo || "")}" placeholder="예: 데이트, 조성희"></div>
+      ${(opts.places || []).length ? `<div class="chips quick-subs">${opts.places.map((n) => `<button type="button" class="chip-btn sm" data-sub="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : ""}
+      <div class="field"><label>내용</label><input class="input" name="memo" maxlength="100" list="ledger-memos" value="${esc(r ? r.memo || "" : opts.memo || "")}" placeholder="예: 데이트, 조성희"></div>
       <datalist id="ledger-subs">${subs.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
       <datalist id="ledger-memos">${memos.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
       <div class="sheet-cta"><button class="btn btn-ink btn-block" type="submit">${r ? "시트에 고쳐 쓰기" : "시트에 적기"}</button>
         ${r ? `<button class="btn btn-block btn-ghost danger" type="button" data-del>${icon("trash", 16)} 이 내역 지우기</button>` : ""}</div>
     </form>`);
   const f = $("[data-ledger]", s.el);
+  s.el.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => (f.sub.value = b.dataset.sub)));
+  const done = async () => {
+    await load();
+    if (opts.onDone) opts.onDone();
+    else draw();
+  };
   f.addEventListener("change", (e) => {
     if (e.target.name === "io") $("[data-cats]", s.el).hidden = f.io.value === "in";
   });
@@ -159,10 +167,9 @@ function openForm(r) {
     try {
       await driveFn(r ? { action: "ledger_update", row: r.row, old, ...body } : { action: "ledger_add", ...body });
       s.close(true);
-      toast(r ? "시트를 고쳤어요" : "시트에 적었어요");
-      month = body.ym;
-      await load();
-      draw();
+      toast(r ? "시트를 고쳤어요" : "가계부 시트에 적었어요");
+      if (!opts.onDone) month = body.ym;
+      await done();
     } catch (err) {
       busy(false);
       toast(err.message);
@@ -175,11 +182,41 @@ function openForm(r) {
       await driveFn({ action: "ledger_delete", tab: t.title, row: r.row, old });
       if (sheetIsOpen()) closeSheet();
       toast("지웠어요");
-      await load();
-      draw();
+      await done();
     } catch (err) {
       busy(false);
       toast(err.message);
     }
   });
+}
+
+// ---------- 다른 화면(데이트 기록)에서 쓰기 ----------
+export const ledgerNow = () => {
+  if (!L) {
+    try {
+      L = JSON.parse(store("moneyCache") || "null");
+    } catch {}
+  }
+  return L;
+};
+let loading = null;
+/** 시트를 새로 읽기 (동시에 여러 번 부르면 한 번만) */
+export function refreshLedger() {
+  loading ||= load().finally(() => (loading = null));
+  return loading;
+}
+/** 데이트 비용 탭 (이름에 '데이트'가 들어간 탭, 없으면 첫 탭) */
+export function dateTabIndex(l = ledgerNow()) {
+  const k = (l?.tabs || []).findIndex((t) => t.title.includes("데이트"));
+  return k >= 0 ? k : 0;
+}
+/** 그날(YYYY-MM-DD) 데이트 탭 내역 */
+export function ledgerRowsOn(iso, l = ledgerNow()) {
+  const t = l?.tabs?.[dateTabIndex(l)];
+  if (!t || !iso) return [];
+  return t.rows.filter((r) => !r.head && r.ym === ymOf(iso) && Number(/(\d+)/.exec(r.day || "")?.[1]) === Number(iso.slice(8, 10)));
+}
+export function openLedgerForm(row, opts) {
+  if (!ledgerNow()) return toast("가계부 시트를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요");
+  openForm(row, { tabIndex: dateTabIndex(), ...opts });
 }

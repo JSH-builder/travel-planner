@@ -1230,3 +1230,4 @@ body.net-busy::after { content: ""; position: fixed; top: var(--safe-t); left: 0
 .ledger-list .grow { display: flex; flex-direction: column; min-width: 0; }
 .ledger-day { flex: none; width: 34px; font-size: 13px; font-weight: 800; color: var(--ink-2); }
 .money-page .cat-bar { grid-template-columns: 72px 1fr auto; }
+.memo-sec .ledger-day { width: 58px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

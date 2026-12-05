@@ -1,11 +1,12 @@
 /* 데이트 전용 화면: 코스 머리 · 갈 곳 후보 · '기록' 탭(오늘 몇 점 · 각자 한마디 · 장소별 하트·한 줄 · 쓴 돈) */
-import { rpc } from "./api.js?v=2612060545";
-import { icon } from "./icons.js?v=2612060545";
-import { $$, CATS, dayLabel, esc, isSpot, store, toast, todayISO, won } from "./util.js?v=2612060545";
-import { toMin } from "./geo.js?v=2612060545";
-import { EXP_CATS, T, render } from "./trip.js?v=2612060545";
-import { avatar, usInfo } from "./life.js?v=2612060545";
-import { bgAttrs, coverOf, trip } from "./trip-shared.js?v=2612060545";
+import { rpc } from "./api.js?v=2612060554";
+import { icon } from "./icons.js?v=2612060554";
+import { $$, CATS, dayLabel, esc, isSpot, store, toast, todayISO, won } from "./util.js?v=2612060554";
+import { toMin } from "./geo.js?v=2612060554";
+import { T, render } from "./trip.js?v=2612060554";
+import { avatar, usInfo } from "./life.js?v=2612060554";
+import { dateTabIndex, ledgerNow, ledgerRowsOn, openLedgerForm, refreshLedger } from "./money.js?v=2612060554";
+import { bgAttrs, coverOf, trip } from "./trip-shared.js?v=2612060554";
 
 export const isDate = () => T?.data?.trip?.kind === "date";
 
@@ -20,8 +21,9 @@ const course = () => T.data.items.filter((i) => isSpot(i) && i.day_date)
   .sort((a, b) => (toMin(a.time) ?? 9999) - (toMin(b.time) ?? 9999) || a.sort - b.sort);
 
 // ---------- 코스 머리 (여행의 'DAY 1' 대신 한 줄) ----------
-export function dateDayHead(d, sp, dayCost) {
+export function dateDayHead(d, sp) {
   const t = trip();
+  const dayCost = -ledgerRowsOn(d).filter((r) => r.amount < 0).reduce((a, r) => a + r.amount, 0); // 가계부 시트 기준
   const left = Math.round((new Date(`${d}T00:00:00`) - new Date(`${todayISO()}T00:00:00`)) / 86400000);
   return `<header class="date-day-hd">
     <div class="grow"><p class="eyebrow">${left > 0 ? `D-${left}` : left === 0 ? "오늘 데이트" : "지난 데이트"}</p>
@@ -51,9 +53,11 @@ export function memoTab() {
   const notes = r.notes || {};
   const cover = coverOf();
   const places = course();
-  const ex = T.data.expenses;
-  const spent = ex.reduce((a, e) => a + e.amount, 0);
-  const itemName = (e) => (e.item_id && T.data.items.find((i) => i.id === e.item_id)?.name) || e.title;
+  // 쓴 돈 = 가계부 시트 '데이트 비용' 탭에서 이 날짜 내역 (앱에 따로 적지 않음 → 두 번 적을 일 없음)
+  const led = ledgerNow();
+  const ex = ledgerRowsOn(t.start_date, led);
+  const spent = -ex.filter((r) => r.amount < 0).reduce((a, r) => a + r.amount, 0);
+  syncLedger();
 
   return `
     <div class="memo-cover ${cover ? "has-img" : ""}" ${cover ? `style="background-image:url('${esc(cover)}')"` : ""}>
@@ -85,10 +89,13 @@ export function memoTab() {
     </section>
 
     <section class="memo-sec">
-      <h3 class="month-hd">쓴 돈 <small class="muted">데이트 통장</small><b class="memo-sum">${won(spent)}원</b></h3>
-      ${ex.length ? `<ul class="list">${ex.map((e) => `<li data-act="${e.item_id ? "cost" : "exp-open"}" data-id="${e.item_id || e.id}">
-        <span class="list-ic">${icon((EXP_CATS[e.category] || EXP_CATS.etc)[1], 18)}</span><span class="grow">${esc(itemName(e))}</span><b>${won(e.amount)}</b></li>`).join("")}</ul>` : ""}
-      <button class="btn btn-line btn-block" data-act="exp-add">${icon("plus", 16)} 쓴 돈 기록</button>
+      <h3 class="month-hd">쓴 돈 <small class="muted">가계부 시트 · 데이트 비용</small><b class="memo-sum">${won(spent)}원</b></h3>
+      ${!led ? `<p class="hint"><span class="mini-spin"></span> 가계부 시트를 불러오는 중…</p>`
+        : ex.length ? `<ul class="list ledger-list">${ex.map((r) => `<li data-act="led-edit" data-row="${r.row}">
+        <span class="ledger-day">${esc(r.cat || "")}</span><span class="grow"><b>${esc(r.sub || r.cat)}</b><small>${esc(r.memo || "")}</small></span>
+        <b class="${r.amount < 0 ? "minus" : "plus"}">${r.amount < 0 ? "−" : "+"}${won(Math.abs(r.amount))}</b></li>`).join("")}</ul>`
+        : `<p class="hint">이 날 가계부에 적힌 데이트 지출이 없어요. 여기서 적으면 시트에도 바로 들어가요.</p>`}
+      <button class="btn btn-line btn-block" data-act="led-add">${icon("plus", 16)} 쓴 돈 기록 <small class="muted">· 시트에 바로</small></button>
     </section>`;
 }
 
@@ -143,4 +150,23 @@ export function reviewLine(review) {
   const r = review || {};
   const note = Object.entries(r.notes || {}).find(([, v]) => v);
   return { rating: r.rating || 0, note: note ? `${note[0]} · ${note[1]}` : "" };
+}
+
+// ---------- 쓴 돈: 가계부 시트와 연결 ----------
+let synced = "";
+/** 기록 탭을 열 때 한 번 시트를 새로 읽고, 다 읽으면 다시 그림 */
+function syncLedger() {
+  if (synced === T.id) return;
+  synced = T.id;
+  refreshLedger().then(() => T?.tab === "memo" && keepScroll(render)).catch((e) => toast(`가계부 시트를 못 읽었어요 · ${e.message}`));
+}
+const placesOf = () => course().map((i) => i.name);
+export function ledgerAdd() {
+  const t = trip();
+  openLedgerForm(null, { date: t.start_date || todayISO(), memo: t.title, places: placesOf(), onDone: () => T?.tab === "memo" && keepScroll(render) });
+}
+export function ledgerEdit(row) {
+  const r = (ledgerNow()?.tabs?.[dateTabIndex()]?.rows || []).find((x) => x.row === row);
+  if (!r) return toast("내역을 찾지 못했어요. 새로고침해 주세요");
+  openLedgerForm(r, { places: placesOf(), onDone: () => T?.tab === "memo" && keepScroll(render) });
 }
