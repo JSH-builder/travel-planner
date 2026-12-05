@@ -794,6 +794,25 @@ def search_all(p_q):
     return {"items": items, "trips": trips_, "comments": com}
 
 
+def get_trip_lite(p_trip):
+    d = get_trip(p_trip)
+    if not d:
+        return d
+    out = []
+    for i in d["items"]:
+        if (i.get("details") or {}) or len(i.get("photos") or []) > 3:
+            dt = i.get("details") or {}
+            i = {**i, "lite": True, "photos_n": len(i.get("photos") or []), "photos": (i.get("photos") or [])[:3],
+                 "details": {k: dt[k] for k in ("headline", "address", "hours", "best_time", "price_range") if k in dt}}
+        out.append(i)
+    return {**d, "items": out}
+
+
+def get_item(p_trip, p_item):
+    i = db["items"].get(p_item)
+    return strip(i) if i and i["trip_id"] == p_trip else None
+
+
 def worker_status():
     return {"seen": db.get("worker_seen"), "now": now()}
 
@@ -804,7 +823,7 @@ RPCS = {f.__name__: f for f in (
     trip_status, reset_stuck, claim_job, set_progress, complete_job, fail_job, export_all, legacy_plans,
     migrate_trip, _dev_add_legacy, request_enrich, claim_enrich, finish_enrich, set_item_cost,
     add_voucher, update_voucher, delete_voucher, claim_voucher, finish_voucher,
-    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places, month_recap, set_sheet_sync, set_expense_sheet, sheet_linked, search_all)}
+    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places, month_recap, set_sheet_sync, set_expense_sheet, sheet_linked, search_all, get_trip_lite, get_item)}
 
 
 

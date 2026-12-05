@@ -1,8 +1,8 @@
 /* Supabase 연결: RPC 호출, 사진·영상 업로드 */
-import * as off from "./offline.js?v=2612060651";
-import { store } from "./util.js?v=2612060651";
-import { accessToken, refresh, signedIn } from "./auth.js?v=2612060651";
-import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612060651";
+import * as off from "./offline.js?v=2612060656";
+import { store } from "./util.js?v=2612060656";
+import { accessToken, refresh, signedIn } from "./auth.js?v=2612060656";
+import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612060656";
 
 export const CFG = window.TRAVEL_CONFIG || {};
 export const MAX_VIDEO_MB = 50; // Supabase 저장소 한도 (사진·영상은 이제 구글 드라이브라 바우처 등에만 해당)
@@ -27,7 +27,7 @@ async function send(fn, params, retried = false) {
   const timer = setTimeout(() => ctrl.abort(), 20000);
   let res;
   try {
-    res = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, {
+    res = await fetch(`${CFG.url}/rest/v1/rpc/${REMOTE[fn] || fn}`, {
       method: "POST",
       headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify(params),
@@ -61,8 +61,32 @@ function busy(d) {
   else document.body.classList.remove("net-busy");
 }
 
+// 화면은 가벼운 여행 데이터(get_trip_lite: 스팟 상세·모아 온 사진은 일부만)를 받고, 스팟을 열 때 그 스팟 전체(get_item)를 받는다.
+// 전체가 꼭 필요한 곳(오프라인 저장·여행 삭제)은 'get_trip_full' = 서버의 get_trip
+const REMOTE = { get_trip: "get_trip_lite", get_trip_full: "get_trip" };
+const FULL = new Map(); // 열어 본 스팟의 전체 정보 (바뀌지 않았으면 다시 받지 않음)
+function mergeFull(data) {
+  if (data?.items) {
+    data.items = data.items.map((i) => {
+      const f = i.lite && FULL.get(i.id);
+      return f && f.updated_at === i.updated_at ? f : i;
+    });
+  }
+  return data;
+}
+/** 스팟 하나 전체 (상세 정보·모아 온 사진 전부) */
+export async function fullItem(trip, id) {
+  const r = await rpc("get_item", { p_trip: trip, p_item: id });
+  if (r) FULL.set(id, r);
+  return r;
+}
+
 /** Supabase 함수 호출. 연결이 없으면 저장본을 보여 주고, 가능한 변경은 모아 뒀다가 연결되면 보낸다 (offline.js) */
 export async function rpc(fn, params = {}) {
+  if (fn === "get_trip") return mergeFull(await rpcBusy(fn, params));
+  return rpcBusy(fn, params);
+}
+async function rpcBusy(fn, params) {
   if (QUIET.has(fn)) return rpcInner(fn, params);
   busy(1);
   try {

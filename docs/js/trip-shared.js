@@ -1,20 +1,31 @@
 /* 여행 화면 공용: 데이터 도우미·사진·저장·시트 닫기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060651";
-import { icon } from "./icons.js?v=2612060651";
-import { isMaking, renderRecord } from "./record.js?v=2612060651";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060651";
+import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060656";
+import { icon } from "./icons.js?v=2612060656";
+import { isMaking, renderRecord } from "./record.js?v=2612060656";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060656";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612060651";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060651";
-import { T, apply, header, reload, render } from "./trip.js?v=2612060651";
+} from "./util.js?v=2612060656";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060656";
+import { T, apply, header, reload, render } from "./trip.js?v=2612060656";
 
 // ---------- 데이터 도우미 ----------
 export const trip = () => T.data.trip;
 export const items = (cat) => T.data.items.filter((i) => (cat ? i.category === cat : true));
 export const spots = () => T.data.items.filter(isSpot);
 export const itemById = (id) => T.data.items.find((i) => i.id === id);
+/** 가벼운 데이터로 받은 스팟이면 전체(상세·사진 전부)를 받아 바꿔 넣기 */
+export async function ensureFull(id) {
+  const i = itemById(id);
+  if (!i?.lite) return i;
+  const f = await fullItem(T.id, id).catch(() => null);
+  if (f && T) {
+    const k = T.data.items.findIndex((x) => x.id === id);
+    if (k >= 0) T.data.items[k] = f;
+  }
+  return f || i;
+}
 export const mediaOf = (itemId) => T.data.media.filter((m) => m.item_id === itemId);
 export const dayOf = (d) => T.data.days.find((x) => x.day_date === d) || {};
 export const days = () => tripDays(trip());

@@ -268,3 +268,8 @@ revoke all on public.sheet_links from anon, authenticated;
 
 -- ---------- 검색 (2026-12-06): 장소·일정·일상 글·기념일 / 데이트·여행 이름·한마디 / 댓글 ----------
 -- search_all(p_q) — 적용 SQL은 마이그레이션 search_all 참고 (ILIKE, %·_ 이스케이프, 장소 80·이름 30·댓글 30개까지)
+
+-- ---------- 화면용 가벼운 여행 데이터 (2026-12-06) ----------
+-- get_trip_lite(p_trip): get_trip과 같은데 스팟 상세는 목록에 쓰는 것만(headline·address·hours·best_time·price_range·closed·reservation·lat·lng + 검색용 kw),
+--   모아 온 사진은 앞 3장(+대표 사진)만, lite=true·photos_n 표시. 홍콩 여행 465KB → 237KB
+-- get_item(p_trip, p_item): 스팟 하나 전체 (스팟을 열 때). 작업기·trip_rev는 그대로 get_trip(전체)

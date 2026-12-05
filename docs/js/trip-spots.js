@@ -1,17 +1,17 @@
 /* 스팟 탭 + 스팟 상세(사진·정보)·추가·추천 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060651";
-import { icon } from "./icons.js?v=2612060651";
-import { isMaking, renderRecord } from "./record.js?v=2612060651";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060651";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060656";
+import { icon } from "./icons.js?v=2612060656";
+import { isMaking, renderRecord } from "./record.js?v=2612060656";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060656";
 import {
   $, $$, CATS, SPOT_KEYS, bindProfile, dateRange, dayLabel, profileFields, readProfile, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612060651";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060651";
-import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612060651";
-import { T, busy, reload } from "./trip.js?v=2612060651";
-import { checkBtn } from "./trip-schedule.js?v=2612060651";
-import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs } from "./trip-shared.js?v=2612060651";
+} from "./util.js?v=2612060656";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060656";
+import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612060656";
+import { T, busy, reload } from "./trip.js?v=2612060656";
+import { checkBtn } from "./trip-schedule.js?v=2612060656";
+import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs, ensureFull } from "./trip-shared.js?v=2612060656";
 
 // ---------- 스팟 ----------
 export function spotsTab() {
@@ -64,7 +64,7 @@ export function spotsTab() {
 }
 
 export function spotCard(i) {
-  const n = mediaOf(i.id).length + (i.photos || []).length;
+  const n = mediaOf(i.id).length + (i.photos_n ?? (i.photos || []).length);
   const d = i.details || {};
   const line = d.headline || (i.note || "").split("▶")[0].trim(); // 영상에서 본 내용은 상세에서
   const price = d.price_range || i.price;
@@ -90,7 +90,7 @@ export function spotCard(i) {
 /** 검색 대상 글: 이름·지역·카테고리·한 줄 소개·메모·메뉴·장소 (소문자, 공백 제거 버전도) */
 function searchText(i) {
   const d = i.details || {};
-  const t = [i.name, i.area, CATS[i.category]?.label, d.headline, d.intro, i.note, d.address, i.place,
+  const t = [i.name, i.area, CATS[i.category]?.label, d.headline, d.intro, d.kw, i.note, d.address, i.place,
     ...(d.menu || []).map((m) => m.name), fromYoutube(i) ? "유튜브 영상" : ""].filter(Boolean).join(" ").toLowerCase();
   return `${t} ${t.replace(/\s+/g, "")}`;
 }
@@ -244,9 +244,15 @@ export function openGallery(id, idx) {
 }
 
 /** 스팟 상세 (바텀시트). 모든 칸은 자동 저장 */
+let wantFull = "";
 export function openSpot(id) {
   const draw = () => {
     const i = itemById(id);
+    // 상세·사진 전부는 열 때 받아 옴 (먼저 가벼운 정보로 그리고, 받으면 다시 그림)
+    if (i?.lite && wantFull !== i.updated_at) {
+      wantFull = i.updated_at;
+      ensureFull(id).then(() => sheetIsOpen() && T?.liveItem === id && draw());
+    }
     if (!i) return closeSheet();
     const t = trip();
     const q = spotQuery(i, t);
