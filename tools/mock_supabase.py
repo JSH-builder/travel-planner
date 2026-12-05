@@ -638,7 +638,11 @@ def life_home(p_today):
 
 def set_us(p_trip, p_us):
     t = trip(p_trip)
-    t["summary"] = {**(t["summary"] or {}), "us": {k: v for k, v in {"since": d(p_us.get("since")), "a": p_us.get("a") or None, "b": p_us.get("b") or None}.items() if v}}
+    us = dict((t["summary"] or {}).get("us") or {})
+    for k in ("since", "a", "b", "a_photo", "b_photo"):
+        if k in p_us:
+            us[k] = d(p_us[k]) if k == "since" else (p_us[k] or None)
+    t["summary"] = {**(t["summary"] or {}), "us": {k: v for k, v in us.items() if v}}
     t["updated_at"] = now()
 
 

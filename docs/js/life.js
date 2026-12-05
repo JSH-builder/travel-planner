@@ -1,12 +1,13 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612051510";
-import { icon } from "./icons.js?v=2612051510";
-import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612051510";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612051510";
-import { T, reload } from "./trip.js?v=2612051510";
-import { pickAndUpload } from "./trip-album.js?v=2612051510";
-import { thumbTile } from "./trip-schedule.js?v=2612051510";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612051510";
+import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051610";
+import { icon } from "./icons.js?v=2612051610";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612051610";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612051610";
+import { T, reload } from "./trip.js?v=2612051610";
+import { pickAndUpload } from "./trip-album.js?v=2612051610";
+import { thumbTile } from "./trip-schedule.js?v=2612051610";
+import { lazyWiki } from "./wiki.js?v=2612051610";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612051610";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -16,6 +17,28 @@ const addDays = (s, n) => iso(new Date(parse(s).getTime() + n * DAY));
 const diff = (a, b) => Math.round((parse(b) - parse(a)) / DAY);
 
 export const lifeId = () => store("lifeId");
+
+// ---------- 우리 프로필 (쿼카·모찌): 이름·사진, 이 휴대폰은 누구인지 ----------
+/** 우리 정보는 일상 보관함에 있고, 다른 화면(이름 묻기 등)에서도 쓰도록 이 기기에 기억 */
+export function rememberUs(us) {
+  if (us) store("usCache", JSON.stringify(us));
+}
+export function usInfo() {
+  if (T?.data?.trip?.kind === "life") return T.data.trip.summary?.us || {};
+  try {
+    return JSON.parse(store("usCache") || "null") || {};
+  } catch {
+    return {};
+  }
+}
+/** 이름으로 프로필 사진 동그라미 (사진 없으면 첫 글자) */
+export function avatar(name, cls = "avatar") {
+  const us = usInfo();
+  const key = name && name === us.a ? "a" : name && name === us.b ? "b" : "";
+  const ph = key && us[`${key}_photo`];
+  return ph ? `<span class="${cls} has-photo" style="background-image:url('${esc(fileUrl(ph))}')"></span>`
+    : `<span class="${cls}">${esc((name || "?").slice(0, 1))}</span>`;
+}
 const LOADING = `<div class="loading sheet-loading"><div class="spinner"></div></div>`;
 
 // ---------- 날짜 계산: 사귄 날 = 1일 ----------
@@ -63,6 +86,7 @@ export async function hub() {
     h = await rpc("life_home", { p_today: todayISO() });
     store("lifeId", h.life);
     store("hubCache", JSON.stringify(h));
+    rememberUs(h.us);
   } catch (e) {
     try {
       h = JSON.parse(store("hubCache") || "null");
@@ -75,7 +99,7 @@ export async function hub() {
   const us = h.us || {};
   const today = todayISO();
   const next = upcoming(us, h.annivs, today, 1)[0];
-  const names = us.a && us.b ? `${esc(us.a)} <span class="heart">${icon("heart", 18)}</span> ${esc(us.b)}` : "우리 둘의 노트";
+  const names = us.a && us.b ? `${avatar(us.a, "avatar sm")}${esc(us.a)} <span class="heart">${icon("heart", 18)}</span> ${avatar(us.b, "avatar sm")}${esc(us.b)}` : "우리 둘의 노트";
   const mem = h.memories || [];
   const years = [...new Set(mem.map((m) => Number(today.slice(0, 4)) - Number(m.day_date.slice(0, 4))))];
   const nt = h.next_trip;
@@ -201,7 +225,7 @@ function postCard(p) {
   const media = mediaOf(p.id);
   const more = media.length - 4;
   return `<article class="post">
-    <header class="post-hd"><span class="avatar">${esc((p.created_by || "?").slice(0, 1))}</span>
+    <header class="post-hd">${avatar(p.created_by)}
       <span class="grow"><b>${esc(p.created_by || "")}</b><small class="muted">${esc(timeAgo(p.created_at))}</small></span>
       <button class="icon-btn" data-act="post-edit" data-id="${esc(p.id)}" aria-label="고치기">${icon("more", 20)}</button></header>
     ${media.length ? `<div class="post-grid n${Math.min(media.length, 4)}">${media.slice(0, 4).map((m, k) =>
@@ -263,12 +287,19 @@ export function usTab() {
   return `<div class="spots-hd"><p class="eyebrow">US</p><h1>우리</h1>
       ${us.since ? `<p class="dday-big">${dayN(us.since, today).toLocaleString("ko-KR")}<small>일째</small></p>` : `<p class="muted">처음 사귄 날을 넣어 주세요. 그날이 1일이에요.</p>`}</div>
     <div class="us-push" data-push hidden></div>
+    <section class="profiles">${["a", "b"].map((k) => {
+      const name = us[k] || "";
+      const me = !!name && store("myName") === name;
+      return `<div class="profile ${me ? "me" : ""}">
+        <button class="profile-photo" type="button" data-prof-photo="${k}" aria-label="${esc(name || "프로필")} 사진 바꾸기">
+          ${avatar(name, "avatar-lg")}<span class="profile-cam">${icon("camera", 14)}</span></button>
+        <input class="input profile-name" data-prof-name="${k}" maxlength="20" value="${esc(name)}" placeholder="${k === "a" ? "예: 쿼카" : "예: 모찌"}" aria-label="이름">
+        <button class="chip-btn sm ${me ? "on" : ""}" type="button" data-prof-me="${k}" ${name ? "" : "disabled"}>${me ? `${icon("check", 13)} 이 폰은 나` : "이 폰은 나예요"}</button>
+      </div>`;
+    }).join(`<span class="profile-heart">${icon("heart", 20)}</span>`)}</section>
+    <p class="hint center">'이 폰은 나예요'를 누르면 이 휴대폰에서 올리는 글·사진이 그 이름으로 올라가요.</p>
     <form class="stack acct-sec" data-us>
-      <div class="field"><label>사귄 날</label><input class="input" type="date" name="since" value="${esc(us.since || "")}" required></div>
-      <div class="grid2">
-        <div class="field"><label>나</label><input class="input" name="a" maxlength="20" value="${esc(us.a || "")}" placeholder="이름"></div>
-        <div class="field"><label>너</label><input class="input" name="b" maxlength="20" value="${esc(us.b || "")}" placeholder="이름"></div>
-      </div>
+      <div class="field"><label>사귄 날 <small class="muted">그날이 1일</small></label><input class="input" type="date" name="since" value="${esc(us.since || "")}" required></div>
       <button class="btn btn-ink btn-block" type="submit">저장</button>
     </form>
 
@@ -290,9 +321,49 @@ export function bindUs(root) {
   $("[data-us]", root)?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
-    await act(() => rpc("set_us", { p_trip: T.id, p_us: { since: f.since.value, a: f.a.value, b: f.b.value } }), "저장했어요");
+    await act(() => rpc("set_us", { p_trip: T.id, p_us: { since: f.since.value } }), "저장했어요");
     store("hubCache", null);
   });
+  rememberUs(trip().summary?.us);
+  // 이름: 칸에서 나오면 저장 (이 폰이 그 사람이면 이 폰의 이름도 같이)
+  root.querySelectorAll("[data-prof-name]").forEach((el) => el.addEventListener("change", async () => {
+    const k = el.dataset.profName;
+    const old = (trip().summary?.us || {})[k];
+    const name = el.value.trim();
+    if (!name || name === old) return;
+    if (store("myName") === old) store("myName", name);
+    await act(() => rpc("set_us", { p_trip: T.id, p_us: { [k]: name } }), "이름을 바꿨어요");
+    store("hubCache", null);
+  }));
+  root.querySelectorAll("[data-prof-me]").forEach((b) => b.addEventListener("click", () => {
+    const name = (trip().summary?.us || {})[b.dataset.profMe];
+    if (!name) return toast("이름을 먼저 넣어 주세요");
+    store("myName", name);
+    toast(`이 휴대폰은 ${name}(으)로 올려요`);
+    reload();
+  }));
+  // 프로필 사진: 고르면 바로 드라이브(희희락락/일상)에 올리고 저장
+  root.querySelectorAll("[data-prof-photo]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.profPhoto;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.addEventListener("change", async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      try {
+        const { path } = await uploadFile(T.id, f, (p) => toast(`사진 올리는 중 ${Math.round(p * 100)}%`));
+        await rpc("set_us", { p_trip: T.id, p_us: { [`${k}_photo`]: path } });
+        toast("프로필 사진을 바꿨어요");
+        store("hubCache", null);
+        await reload();
+        rememberUs(trip().summary?.us);
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+    input.click();
+  }));
   $("[data-anniv-add]", root)?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -352,6 +423,14 @@ export async function openCopyTo(id) {
 }
 
 // ---------- 데이트·여행 '갈 곳' ← 찜에서 불러오기 ----------
+let lifeMedia = [];
+/** 찜 카드 사진: 고른 대표 사진 > 직접 올린 사진 > 모아 온 사진 */
+function wishThumb(i) {
+  const own = lifeMedia.filter((m) => m.item_id === i.id && m.kind === "photo").map((m) => m.path);
+  const ext = (i.photos || []).map((p) => p.path);
+  const p = (i.thumb_path && [...own, ...ext].includes(i.thumb_path) && i.thumb_path) || own[0] || ext[0];
+  return p ? fileUrl(p) : "";
+}
 export async function openWishImport() {
   const here = T.id;
   let life = lifeId();
@@ -362,7 +441,9 @@ export async function openWishImport() {
       life = (await rpc("life_home", { p_today: todayISO() })).life;
       store("lifeId", life);
     }
-    wish = ((await rpc("get_trip", { p_trip: life }))?.items || []).filter(isSpot);
+    const ld = await rpc("get_trip", { p_trip: life });
+    wish = (ld?.items || []).filter(isSpot);
+    lifeMedia = ld?.media || [];
   } catch (e) {
     closeSheet();
     return toast(e.message);
@@ -372,13 +453,21 @@ export async function openWishImport() {
   const list = wish.sort((a, b) => Number(a.done) - Number(b.done) || (b.created_at || "").localeCompare(a.created_at || ""));
   const s = openSheet(`<p class="eyebrow">FROM WISHLIST</p><h2 class="sheet-title">찜한 곳에서 불러오기</h2>
     ${list.length ? `<p class="muted">고른 곳을 이 ${T.data.trip.kind === "date" ? "데이트" : "여행"}의 '갈 곳'에 담아요. 찜 목록에도 그대로 남아요.</p>
-      <ul class="list wish-pick">${list.map((i) => {
+      <div class="wish-pick">${list.map((i) => {
         const dup = have.has(i.name.trim());
-        return `<li><label class="check-line grow"><input type="checkbox" value="${esc(i.id)}" ${dup ? "disabled" : ""}>
-          <span class="grow"><b>${esc(i.name)}</b><small>${esc([CATS[i.category]?.short, i.area, i.done ? "다녀온 곳" : ""].filter(Boolean).join(" · "))}${dup ? " · 이미 담김" : ""}</small></span></label></li>`;
-      }).join("")}</ul>
+        const img = wishThumb(i);
+        const cat = CATS[i.category] || {};
+        return `<label class="wish-card ${dup ? "dup" : ""}" style="--cat:${cat.color || "var(--ink-3)"}">
+          <input type="checkbox" value="${esc(i.id)}" ${dup ? "disabled" : ""}>
+          <span class="wish-img" ${img ? `style="background-image:url('${esc(img)}')"` : i.category === "food" || i.category === "cafe" ? "" : `data-wiki="${esc(i.name)}" data-wiki-en="${esc(i.search_query || "")}"`}>
+            ${img ? "" : icon(cat.ic || "pin", 26, "fallback-ic")}
+            <span class="wish-check">${icon("check", 16)}</span>${dup ? `<span class="wish-dup">이미 담김</span>` : ""}</span>
+          <span class="wish-tx"><small>${esc([cat.short, i.area].filter(Boolean).join(" · "))}</small><b>${esc(i.name)}</b></span>
+        </label>`;
+      }).join("")}</div>
       <div class="sheet-cta"><button class="btn btn-ink btn-block" data-wish-go disabled>담기</button></div>`
       : `<p class="muted">아직 찜한 곳이 없어요. 처음 화면의 '가고 싶은 곳'에서 담아 두면 여기서 불러올 수 있어요.</p>`}`, { onClose: closed });
+  lazyWiki(s.el);
   const go = $("[data-wish-go]", s.el);
   if (!go) return;
   const picked = () => [...s.el.querySelectorAll(".wish-pick input:checked")].map((x) => x.value);

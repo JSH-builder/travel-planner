@@ -186,3 +186,26 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public._drive_kind_folder(text, text), public._drive_trip_info(uuid), public._drive_all_trip_folders() from public, anon, authenticated;
 grant execute on function public._drive_kind_folder(text, text), public._drive_trip_info(uuid), public._drive_all_trip_folders() to service_role;
+
+-- ---------- 우리 프로필: 이름·사진 (2026-12-05) — set_us를 '보낸 항목만 바꾸기'로 ----------
+create or replace function public.set_us(p_trip uuid, p_us jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare v jsonb := '{}'::jsonb; k text;
+begin
+  perform _require_owner(null);
+  if p_us ? 'since' then v := v || jsonb_build_object('since', _date(p_us->>'since')); end if;
+  foreach k in array array['a', 'b'] loop
+    if p_us ? k then v := v || jsonb_build_object(k, left(nullif(trim(p_us->>k), ''), 20)); end if;
+    if p_us ? (k || '_photo') then
+      if p_us->>(k || '_photo') is not null and p_us->>(k || '_photo') !~ '^gd:[A-Za-z0-9_-]{10,}$' then
+        raise exception '잘못된 사진 경로';
+      end if;
+      v := v || jsonb_build_object(k || '_photo', p_us->>(k || '_photo'));
+    end if;
+  end loop;
+  update trips set summary = coalesce(summary, '{}'::jsonb)
+      || jsonb_build_object('us', jsonb_strip_nulls(coalesce(summary->'us', '{}'::jsonb) || v)),
+    updated_at = now()
+  where id = p_trip and kind = 'life';
+  if not found then raise exception '일상 보관함을 찾을 수 없어요'; end if;
+end $$;

@@ -1,6 +1,6 @@
 /* 화면 부품: 바텀시트, 사진·영상 뷰어, 유튜브 플레이어, 이름 묻기 */
-import { icon } from "./icons.js?v=2612051510";
-import { $, esc, store } from "./util.js?v=2612051510";
+import { icon } from "./icons.js?v=2612051610";
+import { $, esc, store } from "./util.js?v=2612051610";
 
 let current = null; // 열린 시트 {el, close}
 
@@ -96,16 +96,27 @@ export function askYes(msg, { ok = "삭제", danger = true } = {}) {
 export function askName() {
   const saved = store("myName");
   if (saved) return Promise.resolve(saved);
+  let us = {};
+  try {
+    us = JSON.parse(store("usCache") || "null") || {};
+  } catch {}
+  const pick = us.a && us.b ? [us.a, us.b] : [];
   return new Promise((resolve) => {
     const s = openSheet(`
-      <p class="eyebrow">HELLO</p><h2 class="sheet-title">뭐라고 부를까요?</h2>
-      <p class="muted">함께 쓰는 사람들에게 누가 다녀오고 올렸는지 보여 줄 때 써요.</p>
+      <p class="eyebrow">HELLO</p><h2 class="sheet-title">${pick.length ? "이 휴대폰은 누구예요?" : "뭐라고 부를까요?"}</h2>
+      <p class="muted">글·사진을 누가 올렸는지 보여 줄 때 써요. 한 번만 물어봐요.</p>
+      ${pick.length ? `<div class="btn-row">${pick.map((n) => `<button class="btn btn-line grow" type="button" data-pick-name="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+        <p class="hint center">또는 직접 입력</p>` : ""}
       <form class="stack" data-name-form>
         <input class="input input-lg" name="n" maxlength="20" placeholder="닉네임" autocomplete="nickname" required>
         <button class="btn btn-ink btn-block" type="submit">확인</button>
       </form>`, { onClose: () => resolve(store("myName") || "익명") });
     const form = $("[data-name-form]", s.el);
-    setTimeout(() => form.n.focus(), 250);
+    s.el.querySelectorAll("[data-pick-name]").forEach((b) => b.addEventListener("click", () => {
+      store("myName", b.dataset.pickName);
+      s.close();
+    }));
+    if (!pick.length) setTimeout(() => form.n.focus(), 250);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       store("myName", form.n.value.trim().slice(0, 20) || "익명");

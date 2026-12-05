@@ -1,18 +1,18 @@
 /* 앨범 탭 + 사진 보기·표지 고르기·올리기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051510";
-import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612051510";
-import { enqueue } from "./upload-queue.js?v=2612051510";
-import { icon } from "./icons.js?v=2612051510";
-import { isMaking, renderRecord } from "./record.js?v=2612051510";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612051510";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051610";
+import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612051610";
+import { enqueue } from "./upload-queue.js?v=2612051610";
+import { icon } from "./icons.js?v=2612051610";
+import { isMaking, renderRecord } from "./record.js?v=2612051610";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612051610";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612051510";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612051510";
-import { T, header, reload } from "./trip.js?v=2612051510";
-import { thumbTile } from "./trip-schedule.js?v=2612051510";
-import { act, closed, days, itemById, spots, trip } from "./trip-shared.js?v=2612051510";
+} from "./util.js?v=2612051610";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612051610";
+import { T, header, reload } from "./trip.js?v=2612051610";
+import { thumbTile } from "./trip-schedule.js?v=2612051610";
+import { act, closed, days, itemById, spots, trip } from "./trip-shared.js?v=2612051610";
 
 // ---------- 앨범 ----------
 export function album() {
@@ -21,6 +21,7 @@ export function album() {
   media.forEach((m) => (groups[m.day_date || ""] ||= []).push(m));
   const ds = days();
   const keys = Object.keys(groups).sort((a, b) => (a || "9").localeCompare(b || "9"));
+  if (T.data.trip.kind === "life") keys.reverse(); // 일상: 최근 날짜가 맨 위
   return `
     <div class="spots-hd"><p class="eyebrow">ALBUM</p><h1>앨범 <span class="count">${media.length}</span></h1>
       <p class="muted">카드와 일정에서 올린 사진·영상도 여기 모여요.</p></div>

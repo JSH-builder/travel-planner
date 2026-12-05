@@ -4,7 +4,7 @@
  * - 실패한 파일은 처음부터 다시 올림 (최대 5번). 앱을 다시 열면 남은 것부터 자동으로
  * - 서비스 워커는 로그인 토큰을 직접 갱신하지 않는다(토큰 충돌 방지) → 화면이 넘겨준 토큰(1시간)으로 올림
  */
-import { accessToken, refresh, tokenExp } from "./auth.js?v=2612051510";
+import { accessToken, refresh, tokenExp } from "./auth.js?v=2612051610";
 
 const DB = "upload-queue";
 const ST = "jobs";
