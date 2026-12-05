@@ -773,6 +773,27 @@ def sheet_linked(p_trip):
     return []
 
 
+def search_all(p_q):
+    q = (p_q or "").strip().lower()
+    if not q:
+        return {}
+    hit = lambda *v: any(q in str(x or "").lower() for x in v)
+    items, trips_ = [], []
+    for i in db["items"].values():
+        t = db["trips"][i["trip_id"]]
+        if i["category"] in ("todo", "packing") or not hit(i["name"], i.get("note"), i.get("area"), i.get("place"), i.get("review")):
+            continue
+        items.append({"id": i["id"], "name": i["name"], "category": i["category"], "area": i.get("area"), "note": i.get("note"), "review": i.get("review"),
+                      "rating": i.get("rating"), "day": i["day_date"], "done": i["done"], "by": i["created_by"], "at": i["created_at"],
+                      "trip": t["id"], "title": t["title"], "kind": t.get("kind", "trip"), "thumb": None})
+    for t in db["trips"].values():
+        if t.get("kind") != "life" and hit(t["title"], t.get("destination")):
+            trips_.append({"id": t["id"], "title": t["title"], "kind": t.get("kind", "trip"), "destination": t.get("destination"), "day": t["start_date"], "cover": None})
+    com = [{"id": r["id"], "post": r["item_id"], "by": r["by"], "body": r["body"], "at": r["at"], "trip": db["items"][r["item_id"]]["trip_id"]}
+           for r in db["reacts"].values() if r["kind"] == "comment" and hit(r["body"])]
+    return {"items": items, "trips": trips_, "comments": com}
+
+
 def worker_status():
     return {"seen": db.get("worker_seen"), "now": now()}
 
@@ -783,7 +804,7 @@ RPCS = {f.__name__: f for f in (
     trip_status, reset_stuck, claim_job, set_progress, complete_job, fail_job, export_all, legacy_plans,
     migrate_trip, _dev_add_legacy, request_enrich, claim_enrich, finish_enrich, set_item_cost,
     add_voucher, update_voucher, delete_voucher, claim_voucher, finish_voucher,
-    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places, month_recap, set_sheet_sync, set_expense_sheet, sheet_linked)}
+    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places, month_recap, set_sheet_sync, set_expense_sheet, sheet_linked, search_all)}
 
 
 

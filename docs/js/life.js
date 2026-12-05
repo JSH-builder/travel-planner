@@ -1,15 +1,15 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060608";
-import { icon } from "./icons.js?v=2612060608";
-import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612060608";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612060608";
-import { T, reload, render } from "./trip.js?v=2612060608";
-import { pickAndUpload } from "./trip-album.js?v=2612060608";
-import { thumbTile } from "./trip-schedule.js?v=2612060608";
-import { recapMonth } from "./recap.js?v=2612060608";
-import { syncPushLabel } from "./trip-push.js?v=2612060608";
-import { lazyWiki } from "./wiki.js?v=2612060608";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612060608";
+import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060651";
+import { icon } from "./icons.js?v=2612060651";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612060651";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612060651";
+import { T, reload, render } from "./trip.js?v=2612060651";
+import { pickAndUpload } from "./trip-album.js?v=2612060651";
+import { thumbTile } from "./trip-schedule.js?v=2612060651";
+import { recapMonth } from "./recap.js?v=2612060651";
+import { syncPushLabel } from "./trip-push.js?v=2612060651";
+import { lazyWiki } from "./wiki.js?v=2612060651";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612060651";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -77,7 +77,8 @@ export function kindNav(cur) {
   const life = lifeId();
   const tabs = [["trips", "plane", "여행", "#/trips"], ["dates", "heart", "데이트", "#/dates"], ["life", "sun", "일상", life ? `#/trip/${life}/feed` : "#/life"]];
   return `<nav class="kind-nav" aria-label="종류 바꾸기"><a class="kind-home" href="#/" aria-label="처음 화면">${icon("home", 19)}</a>
-    ${tabs.map(([k, ic, label, href]) => `<a class="${k === cur ? "on" : ""}" href="${href}" aria-current="${k === cur}">${icon(ic, 16)} ${label}</a>`).join("")}</nav>`;
+    ${tabs.map(([k, ic, label, href]) => `<a class="${k === cur ? "on" : ""}" href="${href}" aria-current="${k === cur}">${icon(ic, 16)} ${label}</a>`).join("")}
+    <a class="kind-home" href="#/search" aria-label="검색">${icon("search", 18)}</a></nav>`;
 }
 
 // ---------- 시작 화면 ----------
@@ -112,6 +113,7 @@ export async function hub() {
 
   $app.innerHTML = `<div class="page hub">
     <header class="page-head"><div class="grow"><p class="eyebrow">OUR STORY</p><h1 class="display sm hub-title">${names}</h1></div>
+      <a class="icon-btn" href="#/search" aria-label="검색">${icon("search", 22)}</a>
       ${isInstalled() ? "" : `<button class="icon-btn" data-install-guide aria-label="홈 화면에 앱으로 추가">${icon("download", 22)}</button>`}
       <a class="icon-btn" href="#/login" aria-label="계정">${icon("user", 22)}</a></header>
 
@@ -337,7 +339,7 @@ export function feedTab() {
 function postCard(p) {
   const media = mediaOf(p.id);
   const more = media.length - 4;
-  return `<article class="post">
+  return `<article class="post" id="post-${esc(p.id)}">
     <header class="post-hd">${avatar(p.created_by)}
       <span class="grow"><b>${esc(p.created_by || "")}</b><small class="muted">${esc(timeAgo(p.created_at))}</small></span>
       <button class="icon-btn" data-act="post-edit" data-id="${esc(p.id)}" aria-label="고치기">${icon("more", 20)}</button></header>

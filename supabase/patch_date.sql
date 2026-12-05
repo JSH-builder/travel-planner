@@ -265,3 +265,6 @@ alter table public.sheet_links enable row level security;
 revoke all on public.sheet_links from anon, authenticated;
 -- set_sheet_sync(p_trip, p_on) · set_expense_sheet(p_trip, p_exp, p_on) · sheet_linked(p_trip) — 공개
 -- _sheet_state(p_trip) · _sheet_link(...) — service_role 전용 (drive 함수의 ledger_sync_trip이 씀)
+
+-- ---------- 검색 (2026-12-06): 장소·일정·일상 글·기념일 / 데이트·여행 이름·한마디 / 댓글 ----------
+-- search_all(p_q) — 적용 SQL은 마이그레이션 search_all 참고 (ILIKE, %·_ 이스케이프, 장소 80·이름 30·댓글 30개까지)
