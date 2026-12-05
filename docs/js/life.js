@@ -1,12 +1,12 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612050850";
-import { icon } from "./icons.js?v=2612050850";
-import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612050850";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612050850";
-import { T, reload } from "./trip.js?v=2612050850";
-import { pickAndUpload } from "./trip-album.js?v=2612050850";
-import { thumbTile } from "./trip-schedule.js?v=2612050850";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612050850";
+import { fileUrl, ownerRpc, rpc } from "./api.js?v=2612051502";
+import { icon } from "./icons.js?v=2612051502";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612051502";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612051502";
+import { T, reload } from "./trip.js?v=2612051502";
+import { pickAndUpload } from "./trip-album.js?v=2612051502";
+import { thumbTile } from "./trip-schedule.js?v=2612051502";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612051502";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;

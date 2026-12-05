@@ -4,7 +4,7 @@
  * - 사진(내 저장소·위키미디어)·글꼴: 저장본 먼저 → 없으면 받아서 저장 (본 사진은 오프라인에서도 보임)
  * - 여행 데이터(Supabase 함수 호출)는 POST라 여기서 다루지 않고 js/offline.js가 저장한다
  */
-const SHELL = "shell-2612050850";
+const SHELL = "shell-2612051502";
 const MEDIA = "media-v1";
 const MEDIA_MAX = 800; // 사진 저장 최대 개수 (넘으면 오래된 것부터 지움)
 
@@ -54,9 +54,9 @@ self.addEventListener("push", (e) => {
   try {
     d = e.data ? e.data.json() : {};
   } catch {
-    d = { title: "여행 노트", body: e.data ? e.data.text() : "" };
+    d = { title: "희희락락", body: e.data ? e.data.text() : "" };
   }
-  e.waitUntil(self.registration.showNotification(d.title || "여행 노트", {
+  e.waitUntil(self.registration.showNotification(d.title || "희희락락", {
     body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || "./" },
     icon: "icons/icon-192.png", badge: "icons/favicon-32.png", vibrate: [120, 60, 120],
   }));
@@ -184,7 +184,7 @@ async function upProcess() {
   }
 }
 
-// 안드로이드 '공유' → 여행 노트: 파일·글을 share-inbox에 넣고 앱에서 여행을 고르게 한다
+// 안드로이드 '공유' → 희희락락: 파일·글을 share-inbox에 넣고 앱에서 여행을 고르게 한다
 async function receiveShare(req) {
   try {
     const form = await req.formData();

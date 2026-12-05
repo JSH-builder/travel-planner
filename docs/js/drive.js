@@ -1,11 +1,11 @@
-/* 구글 드라이브 저장소: 사진·영상은 소유자 드라이브의 '여행 노트/여행 이름' 폴더로.
+/* 구글 드라이브 저장소: 사진·영상은 소유자 드라이브의 '희희락락/여행·데이트·일상/이름' 폴더로.
  *
  * - 올리기: 서버 함수(drive)가 '이어 올리기' 주소를 만들어 주면, 휴대폰이 그 주소로 파일을 바로 보낸다
  *   (Supabase를 거치지 않음 · 크기 제한 없음 · 큰 영상도 끊기면 이어서)
  * - 보기: 앱 안 주소 __drive/파일ID 를 서비스 워커가 받아 드라이브에서 가져온다 (토큰은 서비스 워커에 넘겨 둠)
  * - DB에는 경로 대신 'gd:파일ID'만 저장
  */
-import { accessToken } from "./auth.js?v=2612050850";
+import { accessToken } from "./auth.js?v=2612051502";
 
 const cfg = () => window.TRAVEL_CONFIG || {};
 export const isDrivePath = (p) => String(p || "").startsWith("gd:");

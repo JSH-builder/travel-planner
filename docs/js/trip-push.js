@@ -3,10 +3,10 @@
  * - 소유자 PC 작업기가 일정 시간에 맞춰 보냄 (비행기 3시간 전, 페리·공연 1시간 전, 일정 30분 전, 스팟 15분 전, 전날 밤 21시 요약)
  * - 여행을 열 때마다 시간대를 갱신 → 해외에 도착하면 현지 시간으로 알림
  */
-import { CFG, rpc } from "./api.js?v=2612050850";
-import { icon } from "./icons.js?v=2612050850";
-import { esc, store, toast } from "./util.js?v=2612050850";
-import { T } from "./trip.js?v=2612050850";
+import { CFG, rpc } from "./api.js?v=2612051502";
+import { icon } from "./icons.js?v=2612051502";
+import { esc, store, toast } from "./util.js?v=2612051502";
+import { T } from "./trip.js?v=2612051502";
 
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!CFG.vapid;
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "";
@@ -163,7 +163,7 @@ export async function fillPush(root) {
     el.innerHTML = st === "on"
       ? `${icon("bell", 16)}<span class="grow"><b>알림 켜짐</b><small>기념일 전날 밤 9시 · 그날의 기억 아침 9시</small></span>`
       : st === "denied"
-        ? `${icon("bell", 16)}<span class="grow"><b>알림이 차단돼 있어요</b><small>${ios ? "아이폰 설정 → 알림 → 여행 노트에서 허용" : "크롬 ⋮ → 설정 → 사이트 설정 → 알림에서 허용"}</small></span>`
+        ? `${icon("bell", 16)}<span class="grow"><b>알림이 차단돼 있어요</b><small>${ios ? "아이폰 설정 → 알림 → 희희락락에서 허용" : "크롬 ⋮ → 설정 → 사이트 설정 → 알림에서 허용"}</small></span>`
         : `${icon("bell", 16)}<span class="grow"><b>기념일 알림 받기</b><small>전날 밤 9시에 알려 드려요 · 앱을 닫아 둬도 와요</small></span>
            <button class="chip-btn strong sm" data-act="push-on">켜기</button>`;
     return;
@@ -172,7 +172,7 @@ export async function fillPush(root) {
     ? `${icon("bell", 16)}<span class="grow"><b>일정 알림 켜짐</b><small>${esc(tz())} 시간 기준 · 비행기 3시간·페리·공연 1시간·일정 30분·스팟 15분 전</small></span>
        <button class="chip-btn sm" data-act="push-off">끄기</button>`
     : st === "denied"
-      ? `${icon("bell", 16)}<span class="grow"><b>알림이 차단돼 있어요</b><small>${ios ? "아이폰 설정 → 알림 → 여행 노트에서 허용해 주세요" : "크롬 ⋮ → 설정 → 사이트 설정 → 알림에서 허용해 주세요"}</small></span>`
+      ? `${icon("bell", 16)}<span class="grow"><b>알림이 차단돼 있어요</b><small>${ios ? "아이폰 설정 → 알림 → 희희락락에서 허용해 주세요" : "크롬 ⋮ → 설정 → 사이트 설정 → 알림에서 허용해 주세요"}</small></span>`
       : `${icon("bell", 16)}<span class="grow"><b>일정 시간에 알림 받기</b><small>앱을 닫아 둬도 휴대폰으로 알려 드려요</small></span>
        <button class="chip-btn strong sm" data-act="push-on">켜기</button>`;
 }

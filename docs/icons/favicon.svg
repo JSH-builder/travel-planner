@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- 여행 노트: 주홍 바탕 + 흰 위치 핀, 핀 안에는 바다 위로 떠오르는 해 -->
+  <!-- 희희락락: 주홍 바탕 + 흰 위치 핀, 핀 안에는 바다 위로 떠오르는 해 -->
   <rect width="100" height="100" rx="22" fill="#ff4d2e"/>
   <path d="M50 87C38 72 25 60 25 43.5a25 25 0 0 1 50 0C75 60 62 72 50 87Z" fill="#fff"/>
   <clipPath id="sky"><rect x="0" y="0" width="100" height="47"/></clipPath>

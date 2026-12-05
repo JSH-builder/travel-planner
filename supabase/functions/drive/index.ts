@@ -1,11 +1,13 @@
 // 구글 드라이브 저장소 서버 함수 (Supabase Edge Function 'drive')
 //
-// 사진·영상은 소유자의 구글 드라이브 '여행 노트' 폴더에 저장한다. 두 사람(허락된 구글 계정) 누가 올려도 같은 드라이브로.
+// 사진·영상은 소유자의 구글 드라이브 '희희락락' 폴더에 저장한다. 두 사람(허락된 구글 계정) 누가 올려도 같은 드라이브로.
+//  폴더: 희희락락 / 여행 / <여행 이름>,  희희락락 / 데이트 / <2026.12.06 데이트 이름>,  희희락락 / 일상
 //  - connect_url (POST, 소유자 로그인) : 드라이브 연결용 구글 동의 주소 발급
-//  - GET ?code=&state=                 : 구글이 돌려보낸 연결 결과 → 갱신 토큰 저장(비공개 표), '여행 노트' 폴더 만들기
+//  - GET ?code=&state=                 : 구글이 돌려보낸 연결 결과 → 갱신 토큰 저장(비공개 표)
 //  - upload  (POST, 로그인)            : 여행 폴더 안에 '이어 올리기' 업로드 주소 발급 → 파일은 휴대폰에서 구글로 바로 올라감
 //  - token   (POST, 로그인)            : 보기용 접근 토큰(1시간, drive.file = 이 앱이 만든 파일만)
 //  - delete  (POST, 로그인)            : 드라이브 파일 지우기 (이 앱이 만든 파일만 가능)
+//  - reorg   (POST, 소유자)            : 예전 '여행 노트' 폴더 → '희희락락' 이름 바꾸고, 여행·데이트 폴더를 종류별 폴더로 옮기기 (파일 id는 그대로)
 // 로그인 = Supabase 로그인 토큰의 이메일이 허락된 계정(app_members)이거나, 작업기의 소유자 키.
 // 비밀값: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Edge Function Secrets)
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -93,18 +95,77 @@ async function makeFolder(name: string, parent?: string) {
   });
   return (await res.json()).id as string;
 }
-async function tripFolder(trip: string, title: string) {
-  const { data: have } = await sb.rpc("_drive_trip_folder", { p_trip: trip });
-  if (have) return have as string;
+const ROOT_NAME = "희희락락";
+const KIND_DIR: Record<string, string> = { trip: "여행", date: "데이트", life: "일상" };
+const clean = (n: string) => n.replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 80) || "기록";
+
+async function rootFolder() {
   const { data: d } = await sb.rpc("_drive_get");
   let root = d?.root_folder as string | undefined;
   if (!root) {
-    root = await makeFolder("여행 노트");
+    root = await makeFolder(ROOT_NAME);
     await sb.rpc("_drive_save", { p: { root_folder: root } });
   }
-  const id = await makeFolder((title || "여행").replace(/[\\/:*?"<>|]/g, " ").slice(0, 80), root);
+  return root;
+}
+/** 종류별 폴더 (여행 / 데이트 / 일상), 없으면 만들기 */
+async function kindFolder(kind: string) {
+  const k = KIND_DIR[kind] ? kind : "trip";
+  const { data: have } = await sb.rpc("_drive_kind_folder", { p_kind: k });
+  if (have) return have as string;
+  const id = await makeFolder(KIND_DIR[k], await rootFolder());
+  await sb.rpc("_drive_kind_folder", { p_kind: k, p_folder: id });
+  return id;
+}
+type TripInfo = { kind?: string; title?: string; start_date?: string };
+const folderName = (t: TripInfo, fallback: string) =>
+  clean(t.kind === "date" && t.start_date ? `${t.start_date.replaceAll("-", ".")} ${t.title || ""}` : t.title || fallback || "여행");
+
+/** 올릴 폴더: 일상은 '일상'에 바로, 여행·데이트는 종류 폴더 안에 하나씩 */
+async function tripFolder(trip: string, title: string) {
+  const { data: t } = await sb.rpc("_drive_trip_info", { p_trip: trip });
+  const info = (t || {}) as TripInfo;
+  if (info.kind === "life") return kindFolder("life");
+  const { data: have } = await sb.rpc("_drive_trip_folder", { p_trip: trip });
+  if (have) return have as string;
+  const id = await makeFolder(folderName(info, title), await kindFolder(info.kind || "trip"));
   await sb.rpc("_drive_trip_folder", { p_trip: trip, p_folder: id });
   return id;
+}
+
+/** 예전 구조 정리: 맨 위 폴더 이름 → 희희락락, 여행·데이트 폴더 → 종류 폴더 안으로 (파일은 그대로라 앱의 사진 주소도 그대로) */
+async function reorganize() {
+  const root = await rootFolder();
+  await gapi(`/drive/v3/files/${root}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: ROOT_NAME }) });
+  const { data: rows } = await sb.rpc("_drive_all_trip_folders");
+  const out: string[] = [];
+  for (const r of (rows || []) as { folder_id: string; kind: string; title: string; start_date?: string }[]) {
+    if (r.kind === "life") {
+      // 일상 보관함 폴더가 따로 생겼었다면 그 폴더를 '일상'으로 씀
+      const { data: lifeDir } = await sb.rpc("_drive_kind_folder", { p_kind: "life" });
+      if (!lifeDir) {
+        await gapi(`/drive/v3/files/${r.folder_id}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: KIND_DIR.life }) });
+        await sb.rpc("_drive_kind_folder", { p_kind: "life", p_folder: r.folder_id });
+        out.push(`일상 ← ${r.title}`);
+        continue;
+      }
+      if (lifeDir === r.folder_id) continue;
+    }
+    const parent = await kindFolder(r.kind);
+    if (parent === r.folder_id) continue;
+    const f = await (await gapi(`/drive/v3/files/${r.folder_id}?fields=parents`)).json();
+    const parents: string[] = f.parents || [];
+    const name = r.kind === "life" ? undefined : folderName(r, r.title);
+    if (parents.includes(parent) && parents.length === 1 && !name) continue;
+    const q = new URLSearchParams({ fields: "id" });
+    if (!parents.includes(parent)) q.set("addParents", parent);
+    const remove = parents.filter((x) => x !== parent);
+    if (remove.length) q.set("removeParents", remove.join(","));
+    await gapi(`/drive/v3/files/${r.folder_id}?${q}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(name ? { name } : {}) });
+    out.push(`${KIND_DIR[r.kind] || "여행"} / ${name || r.title}`);
+  }
+  for (const k of Object.keys(KIND_DIR)) await kindFolder(k); // 여행·데이트·일상 폴더는 비어 있어도 미리
+  return out;
 }
 
 Deno.serve(async (req) => {
@@ -184,6 +245,11 @@ Deno.serve(async (req) => {
       const uploadUrl = res.headers.get("location");
       if (!uploadUrl) return json({ error: "업로드 주소를 받지 못했어요" }, 502);
       return json({ upload_url: uploadUrl });
+    }
+
+    if (body.action === "reorg") {
+      if (!who.owner) return json({ error: "소유자만 할 수 있어요" }, 403);
+      return json({ moved: await reorganize() });
     }
 
     if (body.action === "delete") {

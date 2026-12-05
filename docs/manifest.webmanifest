@@ -1,7 +1,7 @@
 {
-  "name": "여행 노트",
-  "short_name": "여행 노트",
-  "description": "함께 떠나는 여행 계획과 기록",
+  "name": "희희락락",
+  "short_name": "희희락락",
+  "description": "둘이 함께 쓰는 여행·데이트·일상 기록",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

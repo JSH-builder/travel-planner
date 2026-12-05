@@ -1,14 +1,14 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612050850";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612050850";
-import { icon } from "./icons.js?v=2612050850";
-import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612050850";
-import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612050850";
-import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612050850";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612050850";
-import { lazyWiki } from "./wiki.js?v=2612050850";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612050850";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612050850";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612051502";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612051502";
+import { icon } from "./icons.js?v=2612051502";
+import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612051502";
+import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612051502";
+import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612051502";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612051502";
+import { lazyWiki } from "./wiki.js?v=2612051502";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612051502";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612051502";
 
 const $app = document.getElementById("app");
 
@@ -39,7 +39,7 @@ async function route() {
   if (takeRedirect()) await loadAccount(); // 구글 로그인에서 막 돌아옴
   stop();
   window.scrollTo(0, 0);
-  document.title = "여행 계획";
+  document.title = "희희락락";
   if (!CFG.url || !CFG.key) return notConfigured();
   const parts = (location.hash.slice(1).split("?")[0] || "/").split("/").filter(Boolean); // ["trip", id, tab, sub]
   if (parts[0] === "trip" && /^[0-9a-f-]{36}$/i.test(parts[1] || "")) {
@@ -147,8 +147,8 @@ function landing() {
     recent = JSON.parse(store("recentTrips") || "[]");
   } catch {}
   $app.innerHTML = `<div class="page landing">
-    <p class="eyebrow">TRAVEL JOURNAL</p>
-    <h1 class="display">함께 떠나는<br>여행 노트</h1>
+    <p class="eyebrow">OUR STORY</p>
+    <h1 class="display">우리 둘의<br>희희락락</h1>
     <p class="muted">함께 쓰는 구글 계정으로 로그인해 주세요.</p>
     ${window.Capacitor?.isNativePlatform?.() ? `<a class="btn btn-ink btn-block" href="#/login" style="margin-top:20px">${icon("key", 18)} 소유자 키로 로그인</a>
       <p class="hint">앱에서는 소유자 키로 로그인해요 (PC의 '소유자 키 복사.bat'으로 복사)</p>`
@@ -224,7 +224,7 @@ async function login() {
     </section>` : ""}
 
     ${canManage() ? `<section class="sec acct-sec"><h3>사진·영상 저장소</h3>
-      <p>${drive.connected ? `${icon("check", 16)} 구글 드라이브 연결됨 <small class="muted">${esc(drive.account || "")} · '여행 노트' 폴더</small>`
+      <p>${drive.connected ? `${icon("check", 16)} 구글 드라이브 연결됨 <small class="muted">${esc(drive.account || "")} · '희희락락' 폴더</small>`
         : `${icon("alert", 16)} 구글 드라이브가 아직 연결되지 않았어요 <small class="muted">사진·영상을 올리려면 연결이 필요해요</small>`}</p>
       ${owner && signedIn() ? `<button class="btn ${drive.connected ? "btn-line" : "btn-ink"} btn-block" data-drive-connect>${drive.connected ? "다시 연결" : "내 구글 드라이브 연결"}</button>
         <p class="hint">이 앱이 만든 파일만 볼 수 있는 권한(drive.file)만 받아요. 드라이브의 다른 파일에는 접근하지 않아요.</p>` : ""}

@@ -158,3 +158,31 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public._push_life() from public, anon, authenticated;
 grant execute on function public._push_life() to service_role;
+
+-- ---------- 드라이브 폴더: 희희락락 / 여행 · 데이트 · 일상 (2026-12-05) ----------
+create table if not exists public.drive_kind_folders (kind text primary key, folder_id text not null);
+alter table public.drive_kind_folders enable row level security;
+revoke all on public.drive_kind_folders from anon, authenticated;
+create or replace function public._drive_kind_folder(p_kind text, p_folder text default null) returns text
+language plpgsql security definer set search_path = public as $$
+declare f text;
+begin
+  if p_folder is not null then
+    insert into drive_kind_folders (kind, folder_id) values (p_kind, p_folder)
+    on conflict (kind) do update set folder_id = excluded.folder_id;
+    return p_folder;
+  end if;
+  select folder_id into f from drive_kind_folders where kind = p_kind;
+  return f;
+end $$;
+create or replace function public._drive_trip_info(p_trip uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('kind', kind, 'title', title, 'start_date', start_date) from trips where id = p_trip;
+$$;
+create or replace function public._drive_all_trip_folders() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('trip_id', f.trip_id, 'folder_id', f.folder_id, 'kind', t.kind, 'title', t.title, 'start_date', t.start_date)), '[]'::jsonb)
+  from drive_folders f join trips t on t.id = f.trip_id;
+$$;
+revoke all on function public._drive_kind_folder(text, text), public._drive_trip_info(uuid), public._drive_all_trip_folders() from public, anon, authenticated;
+grant execute on function public._drive_kind_folder(text, text), public._drive_trip_info(uuid), public._drive_all_trip_folders() to service_role;
