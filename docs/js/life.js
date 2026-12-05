@@ -1,13 +1,14 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052301";
-import { icon } from "./icons.js?v=2612052301";
-import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612052301";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612052301";
-import { T, reload } from "./trip.js?v=2612052301";
-import { pickAndUpload } from "./trip-album.js?v=2612052301";
-import { thumbTile } from "./trip-schedule.js?v=2612052301";
-import { lazyWiki } from "./wiki.js?v=2612052301";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612052301";
+import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052305";
+import { icon } from "./icons.js?v=2612052305";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612052305";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612052305";
+import { T, reload, render } from "./trip.js?v=2612052305";
+import { pickAndUpload } from "./trip-album.js?v=2612052305";
+import { thumbTile } from "./trip-schedule.js?v=2612052305";
+import { syncPushLabel } from "./trip-push.js?v=2612052305";
+import { lazyWiki } from "./wiki.js?v=2612052305";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612052305";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -136,8 +137,10 @@ export async function hub() {
         <span class="hub-ic">${icon("sun", 26)}</span><span class="hub-tx"><b>일상</b>
         <small>${lp ? `${lp.day_date === today ? "오늘" : md(lp.day_date)} ${esc(lp.by || "")} · ${esc(lp.note || "사진")}` : "사진 한 장, 한 줄로 오늘을 남겨요"}</small></span>${icon("next", 18)}</a>
     </div>
-    <a class="wish-link" href="#/trip/${esc(h.life)}/spots">${icon("star", 18)}<span class="grow">가고 싶은 곳 <b>${h.wish}</b></span>
-      <small class="muted">데이트·여행에 바로 담기</small>${icon("next", 16)}</a>
+    <div class="hub-links">
+      <a class="wish-link" href="#/trip/${esc(h.life)}/spots">${icon("star", 18)}<span class="grow">가고 싶은 곳 <b>${h.wish}</b></span>${icon("next", 16)}</a>
+      <a class="wish-link" href="#/map">${icon("map", 18)}<span class="grow">우리 지도</span>${icon("next", 16)}</a>
+    </div>
   </div>`;
 }
 
@@ -182,7 +185,8 @@ export function datesPage(list) {
   };
   $app.innerHTML = `<div class="page home">
     ${kindNav("dates")}
-    <header class="page-head"><div class="grow"><p class="eyebrow">OUR DATES</p><h1 class="display sm">데이트 <span class="count">${dates.length}</span></h1></div></header>
+    <header class="page-head"><div class="grow"><p class="eyebrow">OUR DATES</p><h1 class="display sm">데이트 <span class="count">${dates.length}</span></h1></div>
+      <a class="icon-btn" href="#/map" aria-label="우리 지도">${icon("map", 22)}</a></header>
     ${soon.length ? `<section class="sec"><h3 class="month-hd">다가오는 데이트</h3><div class="date-list">${soon.map(next).join("")}</div></section>` : ""}
     ${past.length ? Object.keys(byMonth).map((k) => `<section class="sec"><h3 class="month-hd">${k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : "날짜 미정"} <small class="muted">${byMonth[k].length}번</small></h3>
       <div class="date-grid">${byMonth[k].map(card).join("")}</div></section>`).join("")
@@ -222,6 +226,7 @@ const posts = () => T.data.items.filter((i) => i.category === "post")
   .sort((a, b) => (b.day_date || "").localeCompare(a.day_date || "") || b.created_at.localeCompare(a.created_at));
 
 export function feedTab() {
+  syncPushLabel();
   const list = posts();
   let last = "";
   return `<div class="spots-hd"><p class="eyebrow">OUR DAYS</p><h1>일상 <span class="count">${list.length}</span></h1>
@@ -245,8 +250,57 @@ function postCard(p) {
       `<div class="post-cell">${thumbTile(m)}${k === 3 && more > 0 ? `<span class="post-more">+${more}</span>` : ""}</div>`).join("")}</div>`
       : p.note ? "" : `<p class="hint">${icon("upload", 14)} 사진이 올라가는 중이에요</p>`}
     ${p.note ? `<p class="post-text">${linkify(p.note)}</p>` : ""}
+    ${reactBar(p)}
   </article>`;
 }
+
+/** 글 아래: 하트(누가 눌렀는지) · 댓글 · 댓글 달기 */
+function reactBar(p) {
+  const me = store("myName") || "";
+  const rs = (T.data.reacts || []).filter((r) => r.item_id === p.id);
+  const hearts = rs.filter((r) => r.kind === "heart");
+  const mine = hearts.some((r) => r.by === me);
+  const comments = rs.filter((r) => r.kind === "comment");
+  return `<div class="react">
+      <button class="react-heart ${mine ? "on" : ""}" data-act="post-heart" data-id="${esc(p.id)}" aria-pressed="${mine}" aria-label="하트">
+        ${icon("heart", 20, mine ? "fill" : "")}${hearts.length ? `<span>${hearts.map((h) => esc(h.by)).join(" · ")}</span>` : ""}</button>
+    </div>
+    ${comments.length ? `<ul class="comments">${comments.map((c) => `<li>${avatar(c.by, "avatar xs")}<span class="grow"><b>${esc(c.by)}</b> ${linkify(c.body || "")}
+      <small class="muted">${esc(timeAgo(c.at))}</small></span>${c.by === me ? `<button class="icon-btn sm" data-act="comment-del" data-id="${esc(c.id)}" aria-label="댓글 지우기">${icon("x", 14)}</button>` : ""}</li>`).join("")}</ul>` : ""}
+    <form class="comment-form" data-comment="${esc(p.id)}"><input class="input input-sm" name="c" maxlength="500" placeholder="댓글 달기" enterkeyhint="send" autocomplete="off">
+      <button class="icon-btn sm" type="submit" aria-label="보내기">${icon("next", 18)}</button></form>`;
+}
+
+/** 하트: 바로 화면에 반영, 서버는 뒤에서 */
+export async function toggleHeart(id) {
+  const me = await askName();
+  const rs = (T.data.reacts ||= []);
+  const k = rs.findIndex((r) => r.item_id === id && r.kind === "heart" && r.by === me);
+  if (k >= 0) rs.splice(k, 1);
+  else rs.push({ id: `local-${Date.now()}`, item_id: id, by: me, kind: "heart", at: new Date().toISOString() });
+  const y = window.scrollY;
+  render();
+  window.scrollTo(0, y);
+  rpc("toggle_heart", { p_trip: T.id, p_item: id, p_by: me }).catch((e) => toast(e.message));
+}
+
+// 댓글 달기 (엔터 또는 → 버튼)
+document.addEventListener("submit", async (e) => {
+  const f = e.target.closest("[data-comment]");
+  if (!f || !T) return;
+  e.preventDefault();
+  const body = f.c.value.trim();
+  if (!body) return;
+  const by = await askName();
+  f.c.value = "";
+  try {
+    await rpc("add_comment", { p_trip: T.id, p_item: f.dataset.comment, p_by: by, p_body: body });
+    await reload();
+  } catch (err) {
+    f.c.value = body;
+    toast(err.message);
+  }
+});
 
 export async function openPost(id) {
   const p = id ? itemById(id) : null;
@@ -352,6 +406,7 @@ export function bindUs(root) {
     const name = (trip().summary?.us || {})[b.dataset.profMe];
     if (!name) return toast("이름을 먼저 넣어 주세요");
     store("myName", name);
+    syncPushLabel(true);
     toast(`이 휴대폰은 ${name}(으)로 올려요`);
     reload();
   }));

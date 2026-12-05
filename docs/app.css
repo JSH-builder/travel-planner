@@ -1153,3 +1153,23 @@ body.net-busy::after { content: ""; position: fixed; top: var(--safe-t); left: 0
 .input-sm { padding: 8px 10px; font-size: 14px; }
 .memo-sum { margin-left: auto; color: var(--ink); font-size: 16px; }
 .bottom-nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; } /* 탭 수(3·4·6개)에 맞춰 고르게 */
+/* 일상 글: 하트·댓글 */
+.react { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.react-heart { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 2px; cursor: pointer; color: var(--ink-2); font-size: 13px; font-weight: 700; }
+.react-heart.on { color: var(--accent); }
+.react-heart span { color: var(--ink-2); }
+.comments { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.comments li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.45; }
+.comments small { margin-left: 4px; font-size: 11.5px; }
+.avatar.xs { width: 24px; height: 24px; font-size: 11px; }
+.comment-form { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.comment-form .input { flex: 1; min-width: 0; border-radius: 999px; }
+/* 우리 지도 */
+.map-stat { margin: 0 0 10px; font-size: 15px; }
+.map-filter { margin-bottom: 10px; }
+.our-map { height: 380px; border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: var(--paper-2); z-index: 0; }
+.map-list li > a { gap: 10px; }
+.map-list .grow { display: flex; flex-direction: column; min-width: 0; }
+.map-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.hub-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.hub-links .wish-link { margin-top: 0; }

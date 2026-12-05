@@ -178,5 +178,19 @@ Deno.serve(async (req) => {
     const jobs = lifeJobs(life as Life);
     for (const s of ((life as { subs?: Endpoint[] }).subs || [])) sent += await deliver(s, jobs);
   }
+  // 일상: 상대가 새 글·하트·댓글 → 상대 휴대폰에만 (알림 이름표가 같은 휴대폰 = 본인은 빼고)
+  const { data: news } = await sb.rpc("_push_news");
+  if (news) {
+    const n = news as { posts: { id: string; by: string; note: string }[]; reacts: { id: string; by: string; kind: string; body: string; post: string }[];
+      subs: (Endpoint & { label?: string })[] };
+    const url = `${SITE}/#/life/feed`;
+    const jobs = [
+      ...n.posts.map((x) => ({ by: x.by, key: `news|post|${x.id}`, payload: { title: `${x.by || "연인"}님이 일상을 올렸어요`, body: x.note || "사진을 올렸어요", url, tag: `post-${x.id}` } })),
+      ...n.reacts.map((x) => ({ by: x.by, key: `news|react|${x.id}`, payload: x.kind === "heart"
+        ? { title: `${x.by}님이 하트를 눌렀어요 💗`, body: x.post || "내 글", url, tag: `react-${x.id}` }
+        : { title: `${x.by}님의 댓글`, body: x.body || "", url, tag: `react-${x.id}` } })),
+    ];
+    for (const s of n.subs || []) sent += await deliver(s, jobs.filter((j) => !s.label || j.by !== s.label));
+  }
   return new Response(JSON.stringify({ subs: (subs || []).length, sent }), { headers: { "Content-Type": "application/json" } });
 });

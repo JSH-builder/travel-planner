@@ -20,7 +20,7 @@ SPOTS = CATS[:7]
 MIMES = ("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/quicktime", "video/webm", "application/pdf")
 
 lock = Lock()
-db = {"owner_hash": None, "trips": {}, "items": {}, "media": {}, "expenses": {}, "days": {}, "vouchers": {}}
+db = {"owner_hash": None, "trips": {}, "items": {}, "media": {}, "expenses": {}, "days": {}, "vouchers": {}, "reacts": {}}
 files: dict[str, tuple[str, bytes]] = {}
 
 
@@ -148,6 +148,7 @@ def get_trip(p_trip):
         "expenses": [strip(e) for e in sorted(of_trip("expenses", p_trip), key=lambda e: e["created_at"])],
         "days": [strip(x) for x in sorted(of_trip("days", p_trip), key=lambda x: x["day_date"])],
         "vouchers": [strip(v) for v in sorted(of_trip("vouchers", p_trip), key=lambda v: v["created_at"])],
+        "reacts": sorted([r for r in db["reacts"].values() if db["items"].get(r["item_id"], {}).get("trip_id") == p_trip], key=lambda r: r["at"]),
     }
 
 
@@ -688,6 +689,44 @@ def set_date_review(p_trip, p_patch):
     t["updated_at"] = now()
 
 
+def toggle_heart(p_trip, p_item, p_by):
+    by = (p_by or "익명").strip()[:20]
+    mine = [k for k, r in db["reacts"].items() if r["item_id"] == p_item and r["kind"] == "heart" and r["by"] == by]
+    if mine:
+        del db["reacts"][mine[0]]
+        return False
+    rid = str(uuid.uuid4())
+    db["reacts"][rid] = {"id": rid, "item_id": p_item, "by": by, "kind": "heart", "body": None, "at": now()}
+    return True
+
+
+def add_comment(p_trip, p_item, p_by, p_body):
+    if not (p_body or "").strip():
+        raise RpcError("내용을 적어 주세요")
+    rid = str(uuid.uuid4())
+    db["reacts"][rid] = {"id": rid, "item_id": p_item, "by": (p_by or "익명")[:20], "kind": "comment", "body": p_body.strip()[:500], "at": now()}
+    return rid
+
+
+def del_comment(p_trip, p_id):
+    db["reacts"].pop(p_id, None)
+
+
+def set_push_label(p_endpoint, p_label):
+    return None
+
+
+def our_places():
+    out = []
+    for i in db["items"].values():
+        t = db["trips"].get(i["trip_id"]) or {}
+        if t.get("kind", "trip") in ("trip", "date") and i["category"] in SPOTS and (i["done"] or (i["day_date"] and i["day_date"] < date.today().isoformat())):
+            out.append({"id": i["id"], "name": i["name"], "category": i["category"], "area": i.get("area"), "lat": i.get("lat"), "lng": i.get("lng"),
+                        "place": i.get("place"), "search_query": i.get("search_query"), "address": None, "rating": i.get("rating"), "done": i["done"],
+                        "trip": t["id"], "title": t["title"], "kind": t.get("kind", "trip"), "destination": t.get("destination"), "day": i["day_date"] or t.get("start_date")})
+    return out
+
+
 def worker_status():
     return {"seen": db.get("worker_seen"), "now": now()}
 
@@ -698,7 +737,7 @@ RPCS = {f.__name__: f for f in (
     trip_status, reset_stuck, claim_job, set_progress, complete_job, fail_job, export_all, legacy_plans,
     migrate_trip, _dev_add_legacy, request_enrich, claim_enrich, finish_enrich, set_item_cost,
     add_voucher, update_voucher, delete_voucher, claim_voucher, finish_voucher,
-    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review)}
+    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places)}
 
 
 
