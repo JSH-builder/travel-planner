@@ -1,14 +1,14 @@
 /* 일정 짜기: 스팟 '일정에 넣기'(날짜만 고르면 빈 시간·동선으로 추천) + 하루 타임라인의 이동 시간 */
-import { rpc } from "./api.js?v=2612052310";
-import { offerFollow } from "./trip-shift.js?v=2612052310";
-import { coordsOf, directionsUrl, hotelOf, isFlight, leg, legText, planDay, point, STAY, stayOf, suggestSlot, timeline, toHHMM, toMin } from "./geo.js?v=2612052310";
-import { icon } from "./icons.js?v=2612052310";
-import { closeSheet, openSheet } from "./ui.js?v=2612052310";
-import { $, $$, CATS, bindProfile, dayLabel, esc, profileFields, readProfile, toast, wdEn } from "./util.js?v=2612052310";
-import { saveProfile } from "./trip-spots.js?v=2612052310";
-import { T, reload } from "./trip.js?v=2612052310";
-import { closed, days, itemById, trip } from "./trip-shared.js?v=2612052310";
-import { afterScheduleChange } from "./trip-cost.js?v=2612052310";
+import { rpc } from "./api.js?v=2612060545";
+import { offerFollow } from "./trip-shift.js?v=2612060545";
+import { coordsOf, directionsUrl, hotelOf, isFlight, leg, legText, planDay, point, STAY, stayOf, suggestSlot, timeline, toHHMM, toMin } from "./geo.js?v=2612060545";
+import { icon } from "./icons.js?v=2612060545";
+import { closeSheet, openSheet } from "./ui.js?v=2612060545";
+import { $, $$, CATS, bindProfile, dayLabel, esc, profileFields, readProfile, toast, wdEn } from "./util.js?v=2612060545";
+import { saveProfile } from "./trip-spots.js?v=2612060545";
+import { T, reload } from "./trip.js?v=2612060545";
+import { closed, days, itemById, trip } from "./trip-shared.js?v=2612060545";
+import { afterScheduleChange } from "./trip-cost.js?v=2612060545";
 
 /** 찾은 좌표는 DB에도 저장 (다음부터 바로 계산) */
 export function saveCoords(item, lat, lng) {

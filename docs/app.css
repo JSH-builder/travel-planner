@@ -1205,3 +1205,28 @@ body.net-busy::after { content: ""; position: fixed; top: var(--safe-t); left: 0
 .kind-tiles b { font-size: 15px; }
 .kind-tiles small { font-size: 12px; color: var(--ink-2); }
 .memory-cell.sq { width: 104px; height: 104px; }
+/* 우리 통장 */
+.asset-card { padding: 18px; border-radius: var(--r); background: var(--ink); color: var(--paper); margin-bottom: 10px; }
+.asset-card .eyebrow { color: color-mix(in srgb, var(--paper) 70%, transparent); }
+.asset-card b { font-size: 32px; font-weight: 800; letter-spacing: -.03em; }
+.asset-card b small { font-size: 16px; margin-left: 2px; }
+.acct-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.acct { display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-radius: var(--r); border: 1px solid var(--line); background: var(--paper);
+  color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
+.acct.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.acct small { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct span { font-size: 15px; font-weight: 800; }
+.money-hd { display: flex; align-items: baseline; gap: 8px; }
+.money-hd h2 { font-size: 22px; font-weight: 800; }
+.month-chips { margin-top: 8px; }
+.inout { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
+.inout > div { padding: 12px 14px; border-radius: var(--r-sm); background: var(--paper); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.inout small { color: var(--ink-2); font-size: 12px; font-weight: 700; }
+.inout b { font-size: 19px; }
+.plus { color: #1f8a4c; } .minus { color: var(--danger); }
+.cat-bars { margin-bottom: 8px; }
+.ledger-list li { gap: 10px; }
+.ledger-list .grow { display: flex; flex-direction: column; min-width: 0; }
+.ledger-day { flex: none; width: 34px; font-size: 13px; font-weight: 800; color: var(--ink-2); }
+.money-page .cat-bar { grid-template-columns: 72px 1fr auto; }

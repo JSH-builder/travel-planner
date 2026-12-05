@@ -5,7 +5,7 @@
  * - 보기: 앱 안 주소 __drive/파일ID 를 서비스 워커가 받아 드라이브에서 가져온다 (토큰은 서비스 워커에 넘겨 둠)
  * - DB에는 경로 대신 'gd:파일ID'만 저장
  */
-import { accessToken } from "./auth.js?v=2612052310";
+import { accessToken } from "./auth.js?v=2612060545";
 
 const cfg = () => window.TRAVEL_CONFIG || {};
 export const isDrivePath = (p) => String(p || "").startsWith("gd:");
@@ -13,6 +13,7 @@ export const driveId = (p) => String(p).slice(3);
 /** 앱 안 주소 (서비스 워커가 드라이브에서 가져옴) */
 export const driveUrl = (p) => new URL(`__drive/${encodeURIComponent(driveId(p))}`, location.origin + location.pathname).href;
 
+export const driveFn = (body) => fn(body);
 async function fn(body) {
   const t = accessToken();
   let owner = null;

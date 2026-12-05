@@ -8,6 +8,9 @@
 //  - token   (POST, 로그인)            : 보기용 접근 토큰(1시간, drive.file = 이 앱이 만든 파일만)
 //  - delete  (POST, 로그인)            : 드라이브 파일 지우기 (이 앱이 만든 파일만 가능)
 //  - ledger  (POST, 로그인)            : 가계부 시트(희희락락 가계부) id — 없으면 소유자가 만들 때 새로 만듦
+//  - ledger_read / ledger_add / ledger_update / ledger_delete (POST, 로그인) : 가계부 시트 읽기·한 줄 추가·고치기·지우기
+//      시트 모양: 탭마다 1행 E1=잔액 수식·F1=통장 이름, 2행 제목, 3행부터 A 년/월 · B 일자 · C 대분류 · D 소분류 · E 금액(지출은 -) · F 내용
+//      'A만 있는 줄' = 월 구분줄. 수식·G열 표·서식은 건드리지 않고 A~F 칸만 다룬다
 //  - reorg   (POST, 소유자)            : 예전 '여행 노트' 폴더 → '희희락락' 이름 바꾸고, 여행·데이트 폴더를 종류별 폴더로 옮기기 (파일 id는 그대로)
 // 로그인 = Supabase 로그인 토큰의 이메일이 허락된 계정(app_members)이거나, 작업기의 소유자 키.
 // 비밀값: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Edge Function Secrets)
@@ -169,6 +172,107 @@ async function reorganize() {
   return out;
 }
 
+// ---------- 가계부 시트 ----------
+const DEFAULT_CATS = ["식비", "문화/여가", "카페/간식", "쇼핑", "기타", "입금"];
+type Cell = string | number | boolean | null | undefined;
+async function sapi(path: string, init: RequestInit = {}) {
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${path}`, {
+    ...init, headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json", ...(init.headers || {}) },
+  });
+  if (!res.ok) throw new Error(`시트 오류 ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return res.json();
+}
+const A1 = (title: string) => `'${title.replace(/'/g, "''")}'`;
+async function ledgerId() {
+  const { data } = await sb.rpc("_drive_kind_folder", { p_kind: "ledger" });
+  if (!data) throw new Error("가계부 시트가 아직 없어요");
+  return data as string;
+}
+async function ledgerTabs(id: string) {
+  const meta = await sapi(`${id}?fields=sheets(properties(sheetId,title,gridProperties.rowCount),rowGroups)`);
+  return (meta.sheets || []).map((s: { properties: { sheetId: number; title: string }; rowGroups?: unknown[] }) =>
+    ({ sheetId: s.properties.sheetId, title: s.properties.title, grouped: (s.rowGroups || []).length > 0 }));
+}
+async function tabValues(id: string, title: string): Promise<Cell[][]> {
+  const r = await sapi(`${id}/values/${encodeURIComponent(`${A1(title)}!A1:F`)}?valueRenderOption=UNFORMATTED_VALUE`);
+  return r.values || [];
+}
+const filled = (r: Cell[] = []) => r.slice(0, 6).some((x) => x !== "" && x != null);
+const isHead = (r: Cell[] = []) => !!r[0] && r.slice(1, 6).every((x) => x === "" || x == null);
+const clip = (x: unknown, n = 100) => String(x ?? "").trim().slice(0, n);
+
+async function ledgerRead() {
+  const id = await ledgerId();
+  const tabs = await ledgerTabs(id);
+  const vals = await sapi(`${id}/values:batchGet?${tabs.map((t: { title: string }) => `ranges=${encodeURIComponent(`${A1(t.title)}!A1:F`)}`).join("&")}&valueRenderOption=UNFORMATTED_VALUE`);
+  let cats = DEFAULT_CATS;
+  try {
+    const dv = await sapi(`${id}?ranges=${encodeURIComponent(`${A1(tabs[0].title)}!C4`)}&fields=sheets.data.rowData.values.dataValidation.condition.values`);
+    const list = dv.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values?.[0]?.dataValidation?.condition?.values;
+    if (list?.length) cats = list.map((v: { userEnteredValue: string }) => v.userEnteredValue);
+  } catch { /* 기본 분류 */ }
+  return {
+    url: `https://docs.google.com/spreadsheets/d/${id}/edit`, cats,
+    tabs: tabs.map((t: { sheetId: number; title: string; grouped: boolean }, k: number) => {
+      const v: Cell[][] = vals.valueRanges?.[k]?.values || [];
+      const rows = v.slice(2).map((r, i) => ({ r, row: i + 3 })).filter((x) => filled(x.r)).map(({ r, row }) => isHead(r)
+        ? { row, head: true, ym: String(r[0]) }
+        : { row, ym: String(r[0] ?? ""), day: String(r[1] ?? ""), cat: String(r[2] ?? ""), sub: String(r[3] ?? ""), amount: Number(r[4]) || 0, memo: String(r[5] ?? "") });
+      return { sheetId: t.sheetId, title: t.title, grouped: t.grouped, balance: Number(v[0]?.[4]) || 0, account: String(v[0]?.[5] ?? ""), rows };
+    }),
+  };
+}
+function rowValues(b: Record<string, unknown>): Cell[] {
+  const amount = Number(b.amount);
+  if (!Number.isFinite(amount) || Math.abs(amount) > 1e10) throw new Error("금액을 확인해 주세요");
+  const ym = clip(b.ym, 20), day = clip(b.day, 10);
+  if (!/^\d{2}년\d{1,2}월$/.test(ym) || !/^\d{1,2}일$/.test(day)) throw new Error("날짜 형식이 맞지 않아요");
+  return [ym, day, clip(b.cat, 30), clip(b.sub), Math.round(amount), clip(b.memo)];
+}
+async function findTab(id: string, title: unknown) {
+  const tab = (await ledgerTabs(id)).find((t: { title: string }) => t.title === title);
+  if (!tab) throw new Error("통장 탭을 찾을 수 없어요");
+  return tab as { sheetId: number; title: string; grouped: boolean };
+}
+/** 시트가 그사이 바뀌었으면 고치지 않음 (다른 줄을 잘못 고치지 않게) */
+async function checkRow(id: string, title: string, row: number, old: unknown) {
+  if (!Number.isInteger(row) || row < 3) throw new Error("잘못된 줄");
+  const r = await sapi(`${id}/values/${encodeURIComponent(`${A1(title)}!A${row}:F${row}`)}?valueRenderOption=UNFORMATTED_VALUE`);
+  const now = (r.values?.[0] || []).slice(0, 6).map((x: Cell) => String(x ?? ""));
+  const want = (Array.isArray(old) ? old : []).slice(0, 6).map((x) => String(x ?? ""));
+  while (now.length < 6) now.push("");
+  while (want.length < 6) want.push("");
+  if (now.join("\u0001") !== want.join("\u0001")) throw Object.assign(new Error("시트가 그사이 바뀌었어요. 새로고침 뒤 다시 해 주세요"), { status: 409 });
+}
+async function ledgerAdd(b: Record<string, unknown>) {
+  const id = await ledgerId();
+  const tab = await findTab(id, b.tab);
+  const vals = rowValues(b);
+  const v = await tabValues(id, tab.title);
+  let last = 2; // 마지막으로 무언가 적힌 줄 (1부터)
+  v.forEach((r, i) => { if (i >= 2 && filled(r)) last = i + 1; });
+  const heads = v.map((r, i) => ({ r, row: i + 1 })).filter((x) => x.row >= 3 && isHead(x.r));
+  const lastData = [...v.keys()].reverse().map((i) => ({ r: v[i], row: i + 1 })).find((x) => x.row >= 3 && filled(x.r) && !isHead(x.r));
+  const curYm = heads.length ? String(heads[heads.length - 1].r[0]) : String(lastData?.r[0] ?? "");
+  let n = last + 1;
+  const data: { range: string; values: Cell[][] }[] = [];
+  const requests: unknown[] = [];
+  // 월 구분줄을 쓰는 탭에서 새 달 첫 내역이면: 구분줄 만들고, 지난달 줄들은 묶어서 접기 (지금 하시던 방식)
+  if (heads.length && vals[0] !== curYm) {
+    const prevHead = heads[heads.length - 1].row;
+    if (tab.grouped && last > prevHead) {
+      const range = { sheetId: tab.sheetId, dimension: "ROWS", startIndex: prevHead, endIndex: last };
+      requests.push({ addDimensionGroup: { range } }, { updateDimensionGroup: { dimensionGroup: { range, depth: 1, collapsed: true }, fields: "collapsed" } });
+    }
+    data.push({ range: `${A1(tab.title)}!A${n}`, values: [[vals[0]]] });
+    n++;
+  }
+  data.push({ range: `${A1(tab.title)}!A${n}:F${n}`, values: [vals] });
+  await sapi(`${id}/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "RAW", data }) });
+  if (requests.length) await sapi(`${id}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests }) }).catch(() => {});
+  return { row: n };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   const H = cors(origin);
@@ -260,6 +364,26 @@ Deno.serve(async (req) => {
       const id = (await res.json()).id as string;
       await sb.rpc("_drive_kind_folder", { p_kind: "ledger", p_folder: id });
       return json({ id, url: `https://docs.google.com/spreadsheets/d/${id}/edit`, created: true });
+    }
+
+    if (body.action === "ledger_read") return json(await ledgerRead());
+    if (body.action === "ledger_add") return json(await ledgerAdd(body));
+    if (body.action === "ledger_update" || body.action === "ledger_delete") {
+      const id = await ledgerId();
+      const tab = await findTab(id, body.tab);
+      const row = Number(body.row);
+      try {
+        await checkRow(id, tab.title, row, body.old);
+      } catch (e) {
+        return json({ error: (e as Error).message }, (e as { status?: number }).status || 400);
+      }
+      const range = `${A1(tab.title)}!A${row}:F${row}`;
+      if (body.action === "ledger_update") {
+        await sapi(`${id}/values/${encodeURIComponent(range)}?valueInputOption=RAW`, { method: "PUT", body: JSON.stringify({ values: [rowValues(body)] }) });
+      } else {
+        await sapi(`${id}/values/${encodeURIComponent(range)}:clear`, { method: "POST", body: "{}" }); // 줄은 남기고 칸만 비움 (G열 표·묶음이 밀리지 않게)
+      }
+      return json({ ok: true });
     }
 
     if (body.action === "reorg") {

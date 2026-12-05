@@ -1,15 +1,15 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052310";
-import { icon } from "./icons.js?v=2612052310";
-import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612052310";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612052310";
-import { T, reload, render } from "./trip.js?v=2612052310";
-import { pickAndUpload } from "./trip-album.js?v=2612052310";
-import { thumbTile } from "./trip-schedule.js?v=2612052310";
-import { recapMonth } from "./recap.js?v=2612052310";
-import { syncPushLabel } from "./trip-push.js?v=2612052310";
-import { lazyWiki } from "./wiki.js?v=2612052310";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612052310";
+import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060545";
+import { icon } from "./icons.js?v=2612060545";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612060545";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612060545";
+import { T, reload, render } from "./trip.js?v=2612060545";
+import { pickAndUpload } from "./trip-album.js?v=2612060545";
+import { thumbTile } from "./trip-schedule.js?v=2612060545";
+import { recapMonth } from "./recap.js?v=2612060545";
+import { syncPushLabel } from "./trip-push.js?v=2612060545";
+import { lazyWiki } from "./wiki.js?v=2612060545";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612060545";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -145,6 +145,7 @@ export async function hub() {
 
     <div class="hub-links">
       <a class="wish-link" href="#/trip/${esc(h.life)}/spots">${icon("star", 18)}<span class="grow">가고 싶은 곳 <b>${h.wish}</b></span>${icon("next", 16)}</a>
+      <a class="wish-link" href="#/money">${icon("wallet", 18)}<span class="grow">우리 통장</span>${icon("next", 16)}</a>
       <a class="wish-link" href="#/map">${icon("map", 18)}<span class="grow">우리 지도</span>${icon("next", 16)}</a>
       <a class="wish-link" href="#/recap/${recapMonth() || today.slice(0, 7)}">${icon("calendar", 18)}<span class="grow">${Number((recapMonth() || today.slice(0, 7)).slice(5))}월의 우리</span>${icon("next", 16)}</a>
     </div>
