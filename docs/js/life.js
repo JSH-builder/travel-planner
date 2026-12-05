@@ -99,7 +99,7 @@ export async function hub() {
   const us = h.us || {};
   const today = todayISO();
   const next = upcoming(us, h.annivs, today, 1)[0];
-  const names = us.a && us.b ? `${avatar(us.a, "avatar sm")}${esc(us.a)} <span class="heart">${icon("heart", 18)}</span> ${avatar(us.b, "avatar sm")}${esc(us.b)}` : "우리 둘의 노트";
+  const names = us.a && us.b ? `${avatar(us.a, "avatar sm")}${esc(us.a)} <span class="heart">${icon("heart", 18, "fill")}</span> ${avatar(us.b, "avatar sm")}${esc(us.b)}` : "우리 둘의 노트";
   const mem = h.memories || [];
   const years = [...new Set(mem.map((m) => Number(today.slice(0, 4)) - Number(m.day_date.slice(0, 4))))];
   const nt = h.next_trip;
@@ -296,7 +296,7 @@ export function usTab() {
         <input class="input profile-name" data-prof-name="${k}" maxlength="20" value="${esc(name)}" placeholder="${k === "a" ? "예: 쿼카" : "예: 모찌"}" aria-label="이름">
         <button class="chip-btn sm ${me ? "on" : ""}" type="button" data-prof-me="${k}" ${name ? "" : "disabled"}>${me ? `${icon("check", 13)} 이 폰은 나` : "이 폰은 나예요"}</button>
       </div>`;
-    }).join(`<span class="profile-heart">${icon("heart", 20)}</span>`)}</section>
+    }).join(`<span class="profile-heart">${icon("heart", 20, "fill")}</span>`)}</section>
     <p class="hint center">'이 폰은 나예요'를 누르면 이 휴대폰에서 올리는 글·사진이 그 이름으로 올라가요.</p>
     <form class="stack acct-sec" data-us>
       <div class="field"><label>사귄 날 <small class="muted">그날이 1일</small></label><input class="input" type="date" name="since" value="${esc(us.since || "")}" required></div>

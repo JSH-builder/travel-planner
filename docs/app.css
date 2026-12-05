@@ -1102,3 +1102,4 @@ body.net-busy::after { content: ""; position: fixed; top: var(--safe-t); left: 0
    (시트 아래 여백 24px + 홈 바 높이만큼 내려 붙이고 그만큼 안쪽을 채움) */
 .sheet-cta { bottom: calc(-24px - var(--safe-b)); margin: 16px -20px calc(-24px - var(--safe-b));
   padding: 12px 20px calc(36px + var(--safe-b)); border-top: 0; box-shadow: 0 -10px 18px -10px rgba(0,0,0,.18); z-index: 2; }
+.ic.fill { fill: currentColor; }
