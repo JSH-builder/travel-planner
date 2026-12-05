@@ -6,6 +6,7 @@
     docs/icons/maskable-512.png                   (안드로이드 모양 마스크용, 여백 넉넉)
     docs/icons/apple-touch-icon.png               (아이폰 홈 화면 180px)
     docs/icons/favicon-32.png                     (SVG 못 읽는 브라우저용 탭 아이콘)
+    app/android/.../mipmap-*/ic_launcher*.png     (안드로이드 앱 아이콘: 일반·둥근·적응형 앞그림)
 """
 
 import os
@@ -20,6 +21,11 @@ SRC = (ICONS / "favicon.svg").read_text(encoding="utf-8")
 
 def variant(kind: str) -> str:
     svg = SRC
+    if kind == "foreground":  # 안드로이드 적응형 아이콘 앞그림: 바탕 빼고, 가운데 안전 영역(66%) 안에
+        art = SRC.split('fill="#ff4d2e"/>', 1)[1].rsplit("</svg>", 1)[0]
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(17 17) scale(.66)">{art}</g></svg>'
+    if kind == "circle":  # 둥근 아이콘
+        return svg.replace('<rect width="100" height="100" rx="22" fill="#ff4d2e"/>', '<circle cx="50" cy="50" r="50" fill="#ff4d2e"/>')
     if kind in ("full", "maskable"):  # OS가 모서리를 깎으니 바탕은 꽉 채운다
         svg = svg.replace('rx="22"', 'rx="0"')
     if kind == "maskable":  # 안전 영역(가운데 80%) 안으로 그림을 줄인다
@@ -53,3 +59,10 @@ if __name__ == "__main__":
                              ("maskable-512.png", 512, "maskable"), ("apple-touch-icon.png", 180, "full"),
                              ("favicon-32.png", 32, "rounded")):
         render(variant(kind), size, ICONS / name)
+    res = ICONS.parent.parent / "app" / "android" / "app" / "src" / "main" / "res"
+    for d, n in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        folder = res / f"mipmap-{d}"
+        if folder.exists():
+            render(variant("rounded"), n, folder / "ic_launcher.png")
+            render(variant("circle"), n, folder / "ic_launcher_round.png")
+            render(variant("foreground"), n * 108 // 48, folder / "ic_launcher_foreground.png")
