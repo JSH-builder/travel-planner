@@ -1,14 +1,15 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052305";
-import { icon } from "./icons.js?v=2612052305";
-import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612052305";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612052305";
-import { T, reload, render } from "./trip.js?v=2612052305";
-import { pickAndUpload } from "./trip-album.js?v=2612052305";
-import { thumbTile } from "./trip-schedule.js?v=2612052305";
-import { syncPushLabel } from "./trip-push.js?v=2612052305";
-import { lazyWiki } from "./wiki.js?v=2612052305";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612052305";
+import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052310";
+import { icon } from "./icons.js?v=2612052310";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612052310";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612052310";
+import { T, reload, render } from "./trip.js?v=2612052310";
+import { pickAndUpload } from "./trip-album.js?v=2612052310";
+import { thumbTile } from "./trip-schedule.js?v=2612052310";
+import { recapMonth } from "./recap.js?v=2612052310";
+import { syncPushLabel } from "./trip-push.js?v=2612052310";
+import { lazyWiki } from "./wiki.js?v=2612052310";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612052310";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -105,9 +106,9 @@ export async function hub() {
   const years = [...new Set(mem.map((m) => Number(today.slice(0, 4)) - Number(m.day_date.slice(0, 4))))];
   const nt = h.next_trip;
   const ntLeft = nt?.start_date ? diff(today, nt.start_date) : null;
-  const ld = h.last_date;
   const lp = h.last_post;
-  const bg = (p) => (p ? `style="background-image:url('${esc(fileUrl(p))}')"` : "");
+  const nd = h.next_date;
+  const ndLeft = nd ? diff(today, nd.start_date) : null;
 
   $app.innerHTML = `<div class="page hub">
     <header class="page-head"><div class="grow"><p class="eyebrow">OUR STORY</p><h1 class="display sm hub-title">${names}</h1></div>
@@ -120,28 +121,36 @@ export async function hub() {
         : `<span class="dday-sub">${icon("heart", 16)} 사귄 날을 넣으면 D-day와 100일·주년·생일을 챙겨 드려요</span>`}
       ${icon("next", 18)}</a>
 
+    ${nd ? `<a class="next-date" href="#/trip/${esc(nd.id)}/schedule">
+        <span class="date-next-d">${ndLeft === 0 ? "오늘" : `D-${ndLeft}`}</span>
+        <span class="grow"><small class="eyebrow">다음 데이트 · ${esc(dayLabel(nd.start_date))}</small><b>${esc(nd.title)}</b>
+          <small class="muted">${(nd.places || []).length ? (nd.places || []).slice(0, 3).map(esc).join(" → ") + ((nd.places || []).length > 3 ? ` 외 ${nd.places.length - 3}곳` : "") : "아직 코스가 비어 있어요"}</small></span>${icon("next", 18)}</a>`
+      : `<div class="next-date empty-next"><span class="grow"><b>다음 데이트, 어디 갈까요?</b><small class="muted">찜한 곳에서 뽑거나 바로 만들어요</small></span>
+        <button class="chip-btn sm" data-hub-pick>${icon("sparkles", 14)} 뽑기</button><button class="chip-btn sm strong" data-hub-new>${icon("plus", 14)} 새 데이트</button></div>`}
+
+    <div class="kind-tiles">
+      <a href="#/trips">${icon("plane", 22)}<b>여행</b><small>${nt ? `${ntLeft > 0 ? `D-${ntLeft}` : "여행 중"}` : `${h.trips}개`}</small></a>
+      <a href="#/dates">${icon("heart", 22)}<b>데이트</b><small>${h.dates}번</small></a>
+      <a href="#/trip/${esc(h.life)}/feed">${icon("sun", 22)}<b>일상</b><small>${lp ? (lp.day_date === today ? "오늘 올림" : `${md(lp.day_date)} 마지막`) : "첫 기록"}</small></a>
+    </div>
+
+    ${(h.recent || []).length ? `<section class="memory"><p class="eyebrow">RECENT</p><h2>최근 사진</h2>
+      <div class="memory-row">${h.recent.map((m) => `<a class="memory-cell sq" href="#/trip/${esc(m.trip)}/${m.kind === "life" ? "feed" : "album"}">
+        <img src="${esc(fileUrl(m.path))}" alt="" loading="lazy"></a>`).join("")}</div></section>` : ""}
+
     ${mem.length ? `<section class="memory"><p class="eyebrow">ON THIS DAY</p><h2>그날의 기억 <small class="muted">${years.map((y) => `${y}년 전`).join(" · ")} 오늘</small></h2>
       <div class="memory-row">${mem.slice(0, 12).map((m) => `<a class="memory-cell" href="#/trip/${esc(m.trip)}/album" title="${esc(m.title)}">
         ${m.kind === "video" ? `<video src="${esc(fileUrl(m.path))}#t=0.1" preload="metadata" muted playsinline></video>` : `<img src="${esc(fileUrl(m.path))}" alt="" loading="lazy">`}
         <span>${esc(m.day_date.slice(0, 4))} · ${esc(m.title)}</span></a>`).join("")}</div></section>` : ""}
 
-    <p class="eyebrow hub-ask">어디로 들어갈까요?</p>
-    <div class="hub-cards">
-      <a class="hub-card k-trip" href="#/trips">
-        <span class="hub-ic">${icon("plane", 26)}</span><span class="hub-tx"><b>여행</b>
-        <small>${nt ? `${esc(nt.title)} · ${ntLeft > 0 ? `D-${ntLeft}` : "여행 중"}` : `${h.trips}개의 여행`}</small></span>${icon("next", 18)}</a>
-      <a class="hub-card k-date ${ld?.cover ? "has-img" : ""}" href="#/dates" ${bg(ld?.cover)}>
-        <span class="hub-ic">${icon("heart", 26)}</span><span class="hub-tx"><b>데이트</b>
-        <small>${ld ? `${ld.start_date > today ? "다음" : "최근"} ${md(ld.start_date)} ${esc(ld.title)} · 모두 ${h.dates}번` : "첫 데이트를 기록해 보세요"}</small></span>${icon("next", 18)}</a>
-      <a class="hub-card k-life ${lp?.cover ? "has-img" : ""}" href="#/trip/${esc(h.life)}/feed" ${bg(lp?.cover)}>
-        <span class="hub-ic">${icon("sun", 26)}</span><span class="hub-tx"><b>일상</b>
-        <small>${lp ? `${lp.day_date === today ? "오늘" : md(lp.day_date)} ${esc(lp.by || "")} · ${esc(lp.note || "사진")}` : "사진 한 장, 한 줄로 오늘을 남겨요"}</small></span>${icon("next", 18)}</a>
-    </div>
     <div class="hub-links">
       <a class="wish-link" href="#/trip/${esc(h.life)}/spots">${icon("star", 18)}<span class="grow">가고 싶은 곳 <b>${h.wish}</b></span>${icon("next", 16)}</a>
       <a class="wish-link" href="#/map">${icon("map", 18)}<span class="grow">우리 지도</span>${icon("next", 16)}</a>
+      <a class="wish-link" href="#/recap/${recapMonth() || today.slice(0, 7)}">${icon("calendar", 18)}<span class="grow">${Number((recapMonth() || today.slice(0, 7)).slice(5))}월의 우리</span>${icon("next", 16)}</a>
     </div>
   </div>`;
+  $("[data-hub-pick]")?.addEventListener("click", openPick);
+  $("[data-hub-new]")?.addEventListener("click", openNewDate);
 }
 
 /** 일상 보관함 id가 아직 없을 때 (#/life) */
@@ -186,6 +195,7 @@ export function datesPage(list) {
   $app.innerHTML = `<div class="page home">
     ${kindNav("dates")}
     <header class="page-head"><div class="grow"><p class="eyebrow">OUR DATES</p><h1 class="display sm">데이트 <span class="count">${dates.length}</span></h1></div>
+      <button class="icon-btn" data-pick aria-label="오늘 뭐 하지? 뽑기">${icon("sparkles", 22)}</button>
       <a class="icon-btn" href="#/map" aria-label="우리 지도">${icon("map", 22)}</a></header>
     ${soon.length ? `<section class="sec"><h3 class="month-hd">다가오는 데이트</h3><div class="date-list">${soon.map(next).join("")}</div></section>` : ""}
     ${past.length ? Object.keys(byMonth).map((k) => `<section class="sec"><h3 class="month-hd">${k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : "날짜 미정"} <small class="muted">${byMonth[k].length}번</small></h3>
@@ -194,6 +204,90 @@ export function datesPage(list) {
   </div>
   <button class="fab wide" data-new-date>${icon("plus", 20)} 새 데이트</button>`;
   $("[data-new-date]").addEventListener("click", openNewDate);
+  $("[data-pick]")?.addEventListener("click", openPick);
+}
+
+// ---------- 오늘 뭐 하지? 찜에서 뽑기 ----------
+const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((x) => x[1]);
+export async function openPick() {
+  const s = openSheet(LOADING);
+  let wish = [];
+  try {
+    let life = lifeId();
+    if (!life) {
+      life = (await rpc("life_home", { p_today: todayISO() })).life;
+      store("lifeId", life);
+    }
+    const ld = await rpc("get_trip", { p_trip: life });
+    wish = (ld?.items || []).filter((i) => isSpot(i) && !i.done);
+    lifeMedia = ld?.media || [];
+  } catch (e) {
+    closeSheet();
+    return toast(e.message);
+  }
+  if (!sheetIsOpen()) return;
+  if (wish.length < 2) {
+    s.el.innerHTML = `<p class="eyebrow">PICK</p><h2 class="sheet-title">오늘 뭐 하지?</h2>
+      <p class="muted">찜한 곳이 2곳 이상 있어야 뽑을 수 있어요. 처음 화면의 '가고 싶은 곳'에 담아 두세요.</p>`;
+    return;
+  }
+  const areas = [...new Set(wish.map((i) => (i.area || "").trim()).filter(Boolean))];
+  const cats = [...new Set(wish.map((i) => i.category))];
+  let area = "";
+  let cat = "";
+  let picked = [];
+  const pool = () => wish.filter((i) => (!area || (i.area || "").trim() === area) && (!cat || i.category === cat));
+  const roll = () => {
+    const p = shuffle(pool());
+    // 종류가 겹치지 않게 먼저 고르고, 모자라면 아무거나
+    const out = [];
+    for (const i of p) if (out.length < 3 && !out.some((o) => o.category === i.category)) out.push(i);
+    for (const i of p) if (out.length < 3 && !out.includes(i)) out.push(i);
+    picked = out;
+  };
+  const draw = () => {
+    s.el.innerHTML = `<p class="eyebrow">PICK</p><h2 class="sheet-title">오늘 뭐 하지?</h2>
+      <p class="muted">찜한 곳 ${wish.length}곳 중에서 골라 드려요.</p>
+      ${areas.length > 1 ? `<div class="chip-scroll pick-chips">${["", ...areas].map((a) => `<button class="chip-btn sm ${a === area ? "on" : ""}" data-area="${esc(a)}">${a ? esc(a) : "모든 동네"}</button>`).join("")}</div>` : ""}
+      ${cats.length > 1 ? `<div class="chip-scroll pick-chips">${["", ...cats].map((c) => `<button class="chip-btn sm ${c === cat ? "on" : ""}" data-cat="${c}">${c ? `${icon(CATS[c].ic, 14)} ${CATS[c].short}` : "모든 종류"}</button>`).join("")}</div>` : ""}
+      ${picked.length ? `<div class="wish-pick pick-result">${picked.map((i) => {
+        const img = wishThumb(i);
+        const c = CATS[i.category] || {};
+        return `<div class="wish-card" style="--cat:${c.color}"><span class="wish-img" ${img ? `style="background-image:url('${esc(img)}')"` : i.category === "food" || i.category === "cafe" ? "" : `data-wiki="${esc(i.name)}" data-wiki-en="${esc(i.search_query || "")}"`}>${img ? "" : icon(c.ic || "pin", 26, "fallback-ic")}</span>
+          <span class="wish-tx"><small>${esc([c.short, i.area].filter(Boolean).join(" · "))}</small><b>${esc(i.name)}</b></span></div>`;
+      }).join("")}</div>` : `<p class="hint center">${pool().length ? "아래 버튼을 눌러 보세요" : "조건에 맞는 곳이 없어요"}</p>`}
+      <div class="sheet-cta"><div class="btn-row">
+        <button class="btn ${picked.length ? "btn-line" : "btn-ink"} grow" data-roll ${pool().length ? "" : "disabled"}>${icon("sparkles", 18)} ${picked.length ? "다시 뽑기" : "뽑기"}</button>
+        ${picked.length ? `<button class="btn btn-ink grow" data-go>${icon("heart", 18)} 이걸로 데이트</button>` : ""}
+      </div></div>`;
+    lazyWiki(s.el);
+  };
+  draw();
+  s.el.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-area],[data-cat],[data-roll],[data-go]");
+    if (!b) return;
+    if ("area" in b.dataset) area = b.dataset.area;
+    if ("cat" in b.dataset) cat = b.dataset.cat;
+    if ("roll" in b.dataset) roll();
+    if ("go" in b.dataset) return makeDate();
+    if (!("roll" in b.dataset)) picked = picked.filter((i) => pool().includes(i));
+    draw();
+  });
+  async function makeDate() {
+    const day = todayISO();
+    const where = area || picked.map((i) => i.area).find(Boolean) || "";
+    try {
+      const by = await askName();
+      const id = await ownerRpc("create_trip", { p_trip: { kind: "date", title: `${where || "우리"} 데이트`, destination: where, start_date: day }, p_ai: false });
+      await Promise.all(picked.map((it) => rpc("upsert_item", { p_trip: id, p_item: {
+        ...Object.fromEntries(COPY.filter((k) => it[k] != null && it[k] !== "").map((k) => [k, it[k]])), day_date: day }, p_by: by })));
+      s.close(true);
+      toast("데이트를 만들었어요 · 날짜는 '데이트 정보 고치기'에서 바꿀 수 있어요");
+      location.hash = `#/trip/${id}/schedule`;
+    } catch (err) {
+      toast(err.message);
+    }
+  }
 }
 
 export function openNewDate() {

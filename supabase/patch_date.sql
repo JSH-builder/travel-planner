@@ -168,3 +168,89 @@ begin
   ), '[]'::jsonb);
 end $$;
 grant execute on function public.our_places() to anon, authenticated;
+
+-- ---------- 이번 달 우리 (월간 정리, 2026-12-05) ----------
+create or replace function public._recap(p_month text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d0 date := to_date(p_month || '-01', 'YYYY-MM-DD'); d1 date;
+begin
+  d1 := (d0 + interval '1 month')::date;
+  return jsonb_build_object(
+    'month', p_month,
+    'dates', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'day', t.start_date, 'rating', (t.summary->'review'->>'rating')::int,
+                'cover', coalesce(t.cover_path, (select m.path from media m where m.trip_id = t.id and m.kind = 'photo' order by m.created_at limit 1)))
+                order by t.start_date), '[]'::jsonb)
+              from trips t where t.kind = 'date' and t.start_date >= d0 and t.start_date < d1),
+    'trips', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'day', t.start_date)), '[]'::jsonb)
+              from trips t where t.kind = 'trip' and t.start_date < d1 and coalesce(t.end_date, t.start_date) >= d0),
+    'places', (select count(*) from items i join trips t on t.id = i.trip_id
+               where t.kind in ('date', 'trip') and i.category in ('photo','food','cafe','place','landmark','activity','bar')
+                 and i.day_date >= d0 and i.day_date < d1 and (i.done or i.day_date < current_date)),
+    'top_place', (select jsonb_build_object('name', i.name, 'rating', i.rating, 'review', i.review, 'title', t.title) from items i join trips t on t.id = i.trip_id
+                  where t.kind in ('date', 'trip') and i.rating is not null and i.day_date >= d0 and i.day_date < d1
+                  order by i.rating desc, i.updated_at desc limit 1),
+    'photos', (select count(*) from media m where coalesce(m.day_date, m.created_at::date) >= d0 and coalesce(m.day_date, m.created_at::date) < d1),
+    'posts', (select count(*) from items i join trips t on t.id = i.trip_id where t.kind = 'life' and i.category = 'post' and i.day_date >= d0 and i.day_date < d1),
+    'spent', (select coalesce(sum(e.amount), 0) from expenses e join trips t on t.id = e.trip_id
+              where t.kind in ('date', 'trip') and coalesce(e.day_date, e.created_at::date) >= d0 and coalesce(e.day_date, e.created_at::date) < d1),
+    'best', (select m.path from media m join trips t on t.id = m.trip_id
+             where m.kind = 'photo' and coalesce(m.day_date, m.created_at::date) >= d0 and coalesce(m.day_date, m.created_at::date) < d1
+             order by (m.path = t.cover_path) desc, coalesce((t.summary->'review'->>'rating')::int, 0) desc, m.created_at desc limit 1)
+  );
+end $$;
+create or replace function public.month_recap(p_month text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _require_owner(null);
+  if p_month !~ '^\d{4}-\d{2}$' then raise exception '잘못된 달'; end if;
+  return public._recap(p_month);
+end $$;
+revoke all on function public._recap(text) from public, anon, authenticated;
+grant execute on function public._recap(text) to service_role;
+grant execute on function public.month_recap(text) to anon, authenticated;
+
+-- ---------- 처음 화면: 다음 데이트(갈 곳 미리 보기) · 최근 사진 추가 (2026-12-05) ----------
+create or replace function public.life_home(p_today date) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_life uuid;
+begin
+  perform _require_owner(null);
+  select id into v_life from trips where kind = 'life';
+  if v_life is null then
+    insert into trips (kind, title, status, input) values ('life', '우리의 일상', 'done', '{}'::jsonb) returning id into v_life;
+  end if;
+  return jsonb_build_object(
+    'life', v_life,
+    'us', (select summary->'us' from trips where id = v_life),
+    'annivs', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'day_date', day_date) order by day_date), '[]'::jsonb)
+               from items where trip_id = v_life and category = 'anniv' and day_date is not null),
+    'trips', (select count(*) from trips where kind = 'trip'),
+    'next_trip', (select jsonb_build_object('id', id, 'title', title, 'start_date', start_date, 'end_date', end_date)
+                  from trips where kind = 'trip' and coalesce(end_date, start_date) >= p_today order by start_date limit 1),
+    'dates', (select count(*) from trips where kind = 'date'),
+    'last_date', (select jsonb_build_object('id', t.id, 'title', t.title, 'start_date', t.start_date,
+                    'cover', coalesce(t.cover_path, (select m.path from media m where m.trip_id = t.id and m.kind = 'photo' order by m.created_at limit 1)))
+                  from trips t where t.kind = 'date' and t.start_date < p_today order by t.start_date desc, t.created_at desc limit 1),
+    'next_date', (select jsonb_build_object('id', t.id, 'title', t.title, 'start_date', t.start_date, 'destination', t.destination,
+                    'places', (select coalesce(jsonb_agg(i.name order by i.time nulls last, i.sort), '[]'::jsonb) from items i
+                               where i.trip_id = t.id and i.category in ('photo','food','cafe','place','landmark','activity','bar')))
+                  from trips t where t.kind = 'date' and t.start_date >= p_today order by t.start_date, t.created_at limit 1),
+    'posts', (select count(*) from items where trip_id = v_life and category = 'post'),
+    'last_post', (select jsonb_build_object('day_date', day_date, 'by', created_by, 'note', left(note, 60),
+                    'cover', (select m.path from media m where m.item_id = i.id and m.kind = 'photo' order by m.created_at limit 1))
+                  from items i where trip_id = v_life and category = 'post' order by created_at desc limit 1),
+    'recent', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+                 select jsonb_build_object('path', m.path, 'trip', m.trip_id, 'kind', t.kind) x
+                 from media m join trips t on t.id = m.trip_id where m.kind = 'photo'
+                 order by m.created_at desc limit 12) s),
+    'wish', (select count(*) from items where trip_id = v_life and not done
+             and category in ('photo','food','cafe','place','landmark','activity','bar')),
+    'memories', (select coalesce(jsonb_agg(x order by x->>'day_date' desc), '[]'::jsonb) from (
+                   select jsonb_build_object('id', m.id, 'path', m.path, 'kind', m.kind, 'trip', m.trip_id, 'title', t.title,
+                     'tkind', t.kind, 'day_date', coalesce(m.day_date, m.created_at::date)) x
+                   from media m join trips t on t.id = m.trip_id
+                   where to_char(coalesce(m.day_date, m.created_at::date), 'MM-DD') = to_char(p_today, 'MM-DD')
+                     and coalesce(m.day_date, m.created_at::date) < p_today
+                   order by m.created_at limit 30) s)
+  );
+end $$;

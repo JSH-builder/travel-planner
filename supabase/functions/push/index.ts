@@ -176,6 +176,19 @@ Deno.serve(async (req) => {
   const { data: life } = await sb.rpc("_push_life");
   if (life) {
     const jobs = lifeJobs(life as Life);
+    // 말일 밤 9시: 이번 달 우리
+    const k = nowIn("Asia/Seoul");
+    const last = new Date(Date.UTC(+k.date.slice(0, 4), +k.date.slice(5, 7), 0)).getUTCDate() === +k.date.slice(8, 10);
+    if (last && k.min >= 21 * 60 && k.min < 21 * 60 + 180) {
+      const m = k.date.slice(0, 7);
+      const { data: r } = await sb.rpc("_recap", { p_month: m });
+      if (r) {
+        const x = r as { dates: unknown[]; places: number; photos: number; spent: number };
+        jobs.push({ key: `recap|${m}`, payload: { title: `📅 ${+m.slice(5)}월의 우리`,
+          body: `데이트 ${x.dates.length}번 · 함께 간 곳 ${x.places}곳 · 사진 ${x.photos}장 · 데이트 통장 ${x.spent.toLocaleString("ko-KR")}원`,
+          url: `${SITE}/#/recap/${m}`, tag: `recap-${m}` } });
+      }
+    }
     for (const s of ((life as { subs?: Endpoint[] }).subs || [])) sent += await deliver(s, jobs);
   }
   // 일상: 상대가 새 글·하트·댓글 → 상대 휴대폰에만 (알림 이름표가 같은 휴대폰 = 본인은 빼고)

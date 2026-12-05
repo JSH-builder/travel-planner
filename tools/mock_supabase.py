@@ -634,6 +634,11 @@ def life_home(p_today):
         "dates": len(dates), "last_date": ({"id": dates[0]["id"], "title": dates[0]["title"], "start_date": dates[0]["start_date"], "cover": cover(dates[0])} if dates else None),
         "posts": len(posts), "last_post": ({"day_date": posts[-1]["day_date"], "by": posts[-1]["created_by"], "note": (posts[-1]["note"] or "")[:60], "cover": None} if posts else None),
         "wish": sum(1 for i in its if i["category"] in SPOTS and not i["done"]), "memories": mem,
+        "next_date": (lambda n: {"id": n["id"], "title": n["title"], "start_date": n["start_date"], "destination": n.get("destination"),
+                      "places": [i["name"] for i in sorted(of_trip("items", n["id"]), key=lambda i: (i["time"] or "99", i["sort"])) if i["category"] in SPOTS]} if n else None)(
+            min([t for t in kinds("date") if (t["start_date"] or "") >= p_today], key=lambda t: t["start_date"], default=None)),
+        "recent": [{"path": x["path"], "trip": x["trip_id"], "kind": db["trips"][x["trip_id"]].get("kind", "trip")}
+                   for x in sorted(db["media"].values(), key=lambda x: x["created_at"], reverse=True) if x["kind"] == "photo"][:12],
     }
 
 
@@ -727,6 +732,27 @@ def our_places():
     return out
 
 
+def month_recap(p_month):
+    d0 = p_month + "-01"
+    y, m = int(p_month[:4]), int(p_month[5:])
+    d1 = f"{y + (m == 12):04d}-{(m % 12) + 1:02d}-01"
+    inm = lambda d: bool(d) and d0 <= d < d1
+    trips = list(db["trips"].values())
+    dates = [t for t in trips if t.get("kind") == "date" and inm(t["start_date"])]
+    cover = lambda t: t["cover_path"] or next((x["path"] for x in of_trip("media", t["id"]) if x["kind"] == "photo"), None)
+    ex = [e for e in db["expenses"].values() if (db["trips"].get(e["trip_id"]) or {}).get("kind", "trip") in ("date", "trip") and inm(e["day_date"] or e["created_at"][:10])]
+    rated = [i for i in db["items"].values() if i.get("rating") and inm(i["day_date"])]
+    top = max(rated, key=lambda i: i["rating"], default=None)
+    photos = [x for x in db["media"].values() if inm(x["day_date"] or x["created_at"][:10])]
+    return {"month": p_month,
+            "dates": [{"id": t["id"], "title": t["title"], "day": t["start_date"], "rating": ((t["summary"] or {}).get("review") or {}).get("rating"), "cover": cover(t)} for t in sorted(dates, key=lambda t: t["start_date"])],
+            "trips": [{"id": t["id"], "title": t["title"], "day": t["start_date"]} for t in trips if t.get("kind", "trip") == "trip" and t["start_date"] and t["start_date"] < d1 and (t["end_date"] or t["start_date"]) >= d0],
+            "places": sum(1 for i in db["items"].values() if i["category"] in SPOTS and inm(i["day_date"]) and (db["trips"].get(i["trip_id"]) or {}).get("kind", "trip") in ("date", "trip")),
+            "top_place": ({"name": top["name"], "rating": top["rating"], "review": top.get("review"), "title": db["trips"][top["trip_id"]]["title"]} if top else None),
+            "photos": len(photos), "posts": sum(1 for i in db["items"].values() if i["category"] == "post" and inm(i["day_date"])),
+            "spent": sum(e["amount"] for e in ex), "best": next((x["path"] for x in photos if x["kind"] == "photo"), None)}
+
+
 def worker_status():
     return {"seen": db.get("worker_seen"), "now": now()}
 
@@ -737,7 +763,7 @@ RPCS = {f.__name__: f for f in (
     trip_status, reset_stuck, claim_job, set_progress, complete_job, fail_job, export_all, legacy_plans,
     migrate_trip, _dev_add_legacy, request_enrich, claim_enrich, finish_enrich, set_item_cost,
     add_voucher, update_voucher, delete_voucher, claim_voucher, finish_voucher,
-    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places)}
+    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places, month_recap)}
 
 
 

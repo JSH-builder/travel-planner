@@ -1,15 +1,16 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612052305";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612052305";
-import { icon } from "./icons.js?v=2612052305";
-import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612052305";
-import { ourMap, stopMap } from "./map.js?v=2612052305";
-import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612052305";
-import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612052305";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612052305";
-import { lazyWiki } from "./wiki.js?v=2612052305";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612052305";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612052305";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612052310";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612052310";
+import { icon } from "./icons.js?v=2612052310";
+import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612052310";
+import { recapPage } from "./recap.js?v=2612052310";
+import { ourMap, stopMap } from "./map.js?v=2612052310";
+import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612052310";
+import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612052310";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612052310";
+import { lazyWiki } from "./wiki.js?v=2612052310";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612052310";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612052310";
 
 const $app = document.getElementById("app");
 
@@ -55,6 +56,7 @@ async function route() {
   if (parts[0] === "trips") return myTrips();
   if (parts[0] === "dates") return myDates();
   if (parts[0] === "map") return ourMap();
+  if (parts[0] === "recap") return recapPage(parts[1]);
   if (parts[0] === "life") return openLife(parts[1] || "feed");
   return hub(); // 처음 화면: 여행 · 데이트 · 일상 고르기
 }
