@@ -3,10 +3,10 @@
  * - 소유자 PC 작업기가 일정 시간에 맞춰 보냄 (비행기 3시간 전, 페리·공연 1시간 전, 일정 30분 전, 스팟 15분 전, 전날 밤 21시 요약)
  * - 여행을 열 때마다 시간대를 갱신 → 해외에 도착하면 현지 시간으로 알림
  */
-import { CFG, rpc } from "./api.js?v=2612051610";
-import { icon } from "./icons.js?v=2612051610";
-import { esc, store, toast } from "./util.js?v=2612051610";
-import { T } from "./trip.js?v=2612051610";
+import { CFG, rpc } from "./api.js?v=2612051616";
+import { icon } from "./icons.js?v=2612051616";
+import { esc, store, toast } from "./util.js?v=2612051616";
+import { T } from "./trip.js?v=2612051616";
 
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!CFG.vapid;
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "";
