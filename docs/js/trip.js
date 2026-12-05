@@ -1,35 +1,35 @@
 /* 여행 화면 핵심: 진입·새로고침·전체 틀·클릭 처리 (화면별 내용은 trip-*.js) */
-import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612060554";
-import { onUploaded } from "./upload-queue.js?v=2612060554";
+import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612060608";
+import { onUploaded } from "./upload-queue.js?v=2612060608";
 onUploaded(() => T && reload().catch(() => {}));
 window.addEventListener("bg-uploaded", () => T && reload().catch(() => {}));
-import "./native.js?v=2612060554";
-import { sortAndUpload } from "./trip-sort.js?v=2612060554";
-import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612060554";
-import { prefetchImages } from "./offline.js?v=2612060554";
-import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612060554";
-import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612060554";
-import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612060554";
-import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612060554";
-import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612060554";
-import { icon } from "./icons.js?v=2612060554";
-import { isMaking, renderRecord } from "./record.js?v=2612060554";
-import { askName, askYes, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060554";
+import "./native.js?v=2612060608";
+import { sortAndUpload } from "./trip-sort.js?v=2612060608";
+import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612060608";
+import { prefetchImages } from "./offline.js?v=2612060608";
+import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612060608";
+import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612060608";
+import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612060608";
+import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612060608";
+import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612060608";
+import { icon } from "./icons.js?v=2612060608";
+import { isMaking, renderRecord } from "./record.js?v=2612060608";
+import { askName, askYes, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060608";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612060554";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060554";
-import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612060554";
-import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612060554";
-import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612060554";
-import { fillCommons, overview } from "./trip-overview.js?v=2612060554";
-import { openPrepEdit, prep } from "./trip-prep.js?v=2612060554";
-import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612060554";
-import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612060554";
-import { bindMemo, ledgerAdd, ledgerEdit, memoTab, rate } from "./date.js?v=2612060554";
-import { bindUs, feedTab, toggleHeart, openAnniv, openCopyTo, openPost, openWishImport, usTab } from "./life.js?v=2612060554";
-import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612060554";
+} from "./util.js?v=2612060608";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060608";
+import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612060608";
+import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612060608";
+import { budget, openBudgetSettings, openExpense, syncSheetSoon, toggleSheetSync } from "./trip-money.js?v=2612060608";
+import { fillCommons, overview } from "./trip-overview.js?v=2612060608";
+import { openPrepEdit, prep } from "./trip-prep.js?v=2612060608";
+import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612060608";
+import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612060608";
+import { bindMemo, ledgerAdd, ledgerEdit, memoTab, rate } from "./date.js?v=2612060608";
+import { bindUs, feedTab, toggleHeart, openAnniv, openCopyTo, openPost, openWishImport, usTab } from "./life.js?v=2612060608";
+import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612060608";
 
 export const $app = document.getElementById("app");
 export const TABS = [
@@ -165,6 +165,8 @@ export function apply(data) {
 export async function reload() {
   const [data, rev] = await Promise.all([rpc("get_trip", { p_trip: T.id }), rpc("trip_rev", { p_trip: T.id }).catch(() => null)]);
   if (!T || !data) return;
+  const expSig = (d) => JSON.stringify((d.expenses || []).map((e) => [e.id, e.title, e.amount, e.category, e.day_date, e.to_sheet]));
+  if (expSig(data) !== expSig(T.data) || data.trip.summary?.sheet_since !== T.data.trip.summary?.sheet_since) setTimeout(syncSheetSoon, 0); // 지출이 바뀌면 가계부 시트도
   T.rev = rev; // 방금 받은 것과 같은 지문 → 다음 확인 때 또 받지 않게
   if (editing()) T.pending = data;
   else apply(data);
@@ -266,6 +268,7 @@ document.addEventListener("click", async (e) => {
     case "menu": return openMenu();
     case "rate-date": return rate("date", null, Number(el.dataset.v));
     case "led-add": return ledgerAdd();
+    case "sheet-sync": return toggleSheetSync(el.dataset.on === "1");
     case "led-edit": return ledgerEdit(Number(el.dataset.row));
     case "rate-item": return rate("item", id, Number(el.dataset.v));
     case "post-heart": return toggleHeart(id);

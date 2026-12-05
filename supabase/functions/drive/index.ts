@@ -11,6 +11,7 @@
 //  - ledger_read / ledger_add / ledger_update / ledger_delete (POST, 로그인) : 가계부 시트 읽기·한 줄 추가·고치기·지우기
 //      시트 모양: 탭마다 1행 E1=잔액 수식·F1=통장 이름, 2행 제목, 3행부터 A 년/월 · B 일자 · C 대분류 · D 소분류 · E 금액(지출은 -) · F 내용
 //      'A만 있는 줄' = 월 구분줄. 수식·G열 표·서식은 건드리지 않고 A~F 칸만 다룬다
+//  - ledger_sync_trip (POST, 로그인) : 여행 지출을 '여행 경비' 탭에 맞추기 (추가·고치기·비우기)
 //  - reorg   (POST, 소유자)            : 예전 '여행 노트' 폴더 → '희희락락' 이름 바꾸고, 여행·데이트 폴더를 종류별 폴더로 옮기기 (파일 id는 그대로)
 // 로그인 = Supabase 로그인 토큰의 이메일이 허락된 계정(app_members)이거나, 작업기의 소유자 키.
 // 비밀값: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Edge Function Secrets)
@@ -273,6 +274,66 @@ async function ledgerAdd(b: Record<string, unknown>) {
   return { row: n };
 }
 
+// ---------- 여행 지출 → '여행 경비' 탭 맞추기 ----------
+// 앱의 여행 지출(expenses)을 기준으로: 새 지출은 한 줄 추가, 바뀐 지출은 그 줄 고치기, 지운 지출은 그 줄 비우기.
+// 시트에서 사람이 그 줄을 직접 고쳤으면 건드리지 않음(conflicts).
+const TRIP_CAT: Record<string, string> = { food: "식비", shopping: "쇼핑", ticket: "문화/여가", transport: "기타", stay: "기타", etc: "기타" };
+const CAT_LABEL: Record<string, string> = { food: "식비", transport: "교통", stay: "숙소", shopping: "쇼핑", ticket: "입장·체험", etc: "기타" };
+type Exp = { id: string; title: string; amount: number; category?: string; day_date?: string; created_at: string; to_sheet?: boolean | null; item?: string };
+function expVals(e: Exp, title: string): Cell[] {
+  const d = e.day_date || e.created_at.slice(0, 10);
+  const c = e.category || "etc";
+  return [`${d.slice(2, 4)}년${Number(d.slice(5, 7))}월`, `${Number(d.slice(8, 10))}일`, TRIP_CAT[c] || "기타", clip(e.item || e.title),
+    -Math.round(Number(e.amount) || 0), clip(`${title} · ${CAT_LABEL[c] || "기타"}`)];
+}
+async function syncTrip(trip: string) {
+  if (!UUID.test(trip)) throw new Error("잘못된 여행 id");
+  const { data: st } = await sb.rpc("_sheet_state", { p_trip: trip });
+  if (!st?.trip || st.trip.kind !== "trip") throw new Error("여행을 찾을 수 없어요");
+  const id = await ledgerId();
+  const tab = (await ledgerTabs(id)).find((t: { title: string }) => t.title.includes("여행"));
+  if (!tab) throw new Error("가계부 시트에 '여행' 탭이 없어요");
+  const since: string | null = st.trip.since;
+  const links = new Map<string, { tab: string; row: number; vals: Cell[]; cleared: boolean }>((st.links || []).map((l: { expense_id: string }) => [l.expense_id, l]));
+  const want = (st.expenses as Exp[]).filter((e) => e.to_sheet === true || (e.to_sheet == null && !!since && Date.parse(e.created_at) >= Date.parse(since)))
+    .sort((a, b) => (a.day_date || a.created_at).localeCompare(b.day_date || b.created_at));
+  const out = { added: 0, updated: 0, cleared: 0, conflicts: 0 };
+  const link = (e: string, t: string, row: number, vals: Cell[], cleared: boolean) =>
+    sb.rpc("_sheet_link", { p_exp: e, p_trip: trip, p_tab: t, p_row: row, p_vals: vals, p_cleared: cleared });
+  for (const e of want) {
+    const vals = expVals(e, st.trip.title);
+    const l = links.get(e.id);
+    links.delete(e.id);
+    if (!l || l.cleared) {
+      const { row } = await ledgerAdd({ tab: tab.title, ym: vals[0], day: vals[1], cat: vals[2], sub: vals[3], amount: vals[4], memo: vals[5] });
+      await link(e.id, tab.title, row, vals, false);
+      out.added++;
+    } else if (JSON.stringify(l.vals) !== JSON.stringify(vals)) {
+      try {
+        await checkRow(id, l.tab, l.row, l.vals);
+        await sapi(`${id}/values/${encodeURIComponent(`${A1(l.tab)}!A${l.row}:F${l.row}`)}?valueInputOption=RAW`, { method: "PUT", body: JSON.stringify({ values: [vals] }) });
+        await link(e.id, l.tab, l.row, vals, false);
+        out.updated++;
+      } catch {
+        out.conflicts++;
+      }
+    }
+  }
+  // 앱에서 지웠거나 '시트에 안 적음'으로 바꾼 지출 → 그 줄 비우기
+  for (const [e, l] of links) {
+    if (l.cleared) continue;
+    try {
+      await checkRow(id, l.tab, l.row, l.vals);
+      await sapi(`${id}/values/${encodeURIComponent(`${A1(l.tab)}!A${l.row}:F${l.row}`)}:clear`, { method: "POST", body: "{}" });
+      out.cleared++;
+    } catch {
+      out.conflicts++;
+    }
+    await link(e, l.tab, l.row, l.vals, true);
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   const H = cors(origin);
@@ -368,6 +429,7 @@ Deno.serve(async (req) => {
 
     if (body.action === "ledger_read") return json(await ledgerRead());
     if (body.action === "ledger_add") return json(await ledgerAdd(body));
+    if (body.action === "ledger_sync_trip") return json(await syncTrip(String(body.trip || "")));
     if (body.action === "ledger_update" || body.action === "ledger_delete") {
       const id = await ledgerId();
       const tab = await findTab(id, body.tab);

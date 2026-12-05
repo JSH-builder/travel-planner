@@ -254,3 +254,14 @@ begin
                    order by m.created_at limit 30) s)
   );
 end $$;
+
+-- ---------- 여행 지출 → 가계부 시트 '여행 경비' 탭 (2026-12-06) ----------
+alter table public.expenses add column if not exists to_sheet boolean;  -- null = 연결 켠 뒤 적은 것만 자동, true = 무조건, false = 안 적음
+create table if not exists public.sheet_links (
+  expense_id uuid primary key, trip_id uuid not null, tab text not null, row int not null, vals jsonb not null,
+  cleared boolean not null default false, updated_at timestamptz not null default now()
+);
+alter table public.sheet_links enable row level security;
+revoke all on public.sheet_links from anon, authenticated;
+-- set_sheet_sync(p_trip, p_on) · set_expense_sheet(p_trip, p_exp, p_on) · sheet_linked(p_trip) — 공개
+-- _sheet_state(p_trip) · _sheet_link(...) — service_role 전용 (drive 함수의 ledger_sync_trip이 씀)

@@ -753,6 +753,26 @@ def month_recap(p_month):
             "spent": sum(e["amount"] for e in ex), "best": next((x["path"] for x in photos if x["kind"] == "photo"), None)}
 
 
+def set_sheet_sync(p_trip, p_on):
+    t = trip(p_trip)
+    sm = dict(t["summary"] or {})
+    if p_on:
+        sm.setdefault("sheet_since", now())
+    else:
+        sm.pop("sheet_since", None)
+    t["summary"] = sm
+
+
+def set_expense_sheet(p_trip, p_exp, p_on):
+    e = db["expenses"].get(p_exp)
+    if e and e["trip_id"] == p_trip:
+        e["to_sheet"] = p_on
+
+
+def sheet_linked(p_trip):
+    return []
+
+
 def worker_status():
     return {"seen": db.get("worker_seen"), "now": now()}
 
@@ -763,7 +783,7 @@ RPCS = {f.__name__: f for f in (
     trip_status, reset_stuck, claim_job, set_progress, complete_job, fail_job, export_all, legacy_plans,
     migrate_trip, _dev_add_legacy, request_enrich, claim_enrich, finish_enrich, set_item_cost,
     add_voucher, update_voucher, delete_voucher, claim_voucher, finish_voucher,
-    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places, month_recap)}
+    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review, toggle_heart, add_comment, del_comment, set_push_label, our_places, month_recap, set_sheet_sync, set_expense_sheet, sheet_linked)}
 
 
 

@@ -1,15 +1,16 @@
 /* 지출 탭 (일정 비용 + 직접 기록한 지출 자동 합산) */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060554";
-import { icon } from "./icons.js?v=2612060554";
-import { isMaking, renderRecord } from "./record.js?v=2612060554";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060554";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060608";
+import { icon } from "./icons.js?v=2612060608";
+import { isMaking, renderRecord } from "./record.js?v=2612060608";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060608";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612060554";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060554";
-import { EXP_CATS, T, reload } from "./trip.js?v=2612060554";
-import { act, closed, dayOptions, secHead, trip } from "./trip-shared.js?v=2612060554";
+} from "./util.js?v=2612060608";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060608";
+import { EXP_CATS, T, reload } from "./trip.js?v=2612060608";
+import { driveFn } from "./drive.js?v=2612060608";
+import { act, closed, dayOptions, secHead, trip } from "./trip-shared.js?v=2612060608";
 
 // ---------- 지출 ----------
 export function budget() {
@@ -23,6 +24,8 @@ export function budget() {
   ex.forEach((e) => (groups[e.day_date || ""] ||= []).push(e));
   const dayKeys = Object.keys(groups).sort((a, z) => (a || "9").localeCompare(z || "9"));
   const itemName = (e) => (e.item_id && T.data.items.find((i) => i.id === e.item_id)?.name) || e.title;
+  const linked = new Set(T.sheetLinked || []);
+  if (T.data.trip.kind === "trip" && T.sheetLinkedFor !== T.id) loadLinked();
 
   return `
     <div class="money">
@@ -31,6 +34,7 @@ export function budget() {
       <p class="money-sub"><span>${T.data.trip.kind === "trip" ? "" : "데이트 통장"}</span>
         ${fromPlan ? `<span>일정 비용 ${won(fromPlan)}원 포함</span>` : ""}</p>
     </div>
+    ${T.data.trip.kind === "trip" ? sheetBar() : ""}
     <div class="btn-row"><button class="btn btn-ink grow" data-act="exp-add">${icon("plus", 18)} 지출 기록</button>
       ${T.data.trip.kind === "trip" ? `<button class="btn btn-line" data-act="budget-set">${icon("globe", 16)} 환율</button>` : ""}</div>
     <p class="hint px">일정 탭의 각 일정 옆 '비용'에 넣은 금액도 여기에 자동으로 더해져요.</p>
@@ -47,7 +51,7 @@ export function budget() {
       <p class="list-hd"><span>${k ? dayLabel(k) : "날짜 없음"}</span><span>${won(groups[k].reduce((a, e) => a + e.amount, 0))}원</span></p>
       <ul class="list">${groups[k].map((e) => `<li data-act="${e.item_id ? "cost" : "exp-open"}" data-id="${e.item_id || e.id}">
         <span class="list-ic">${icon((EXP_CATS[e.category] || EXP_CATS.etc)[1], 18)}</span>
-        <span class="grow">${esc(itemName(e))}<small>${e.item_id ? `<em class="tag-plan">일정</em>` : ""}</small></span><b>${won(e.amount)}</b></li>`).join("")}</ul>`).join("")}</section>`
+        <span class="grow">${esc(itemName(e))}<small>${e.item_id ? `<em class="tag-plan">일정</em>` : ""}${linked.has(e.id) ? `<em class="tag-sheet">시트</em>` : ""}</small></span><b>${won(e.amount)}</b></li>`).join("")}</ul>`).join("")}</section>`
       : `<p class="muted center">쓴 돈을 기록하거나 일정에 비용을 넣으면 여기서 자동으로 합산돼요.</p>`}`;
 }
 
@@ -65,6 +69,7 @@ export function openExpense(id) {
       <div class="chips">${Object.entries(EXP_CATS).map(([k, [l, ic]]) =>
         `<label class="chip-radio"><input type="radio" name="category" value="${k}" ${k === (e.category || "etc") ? "checked" : ""}><span>${icon(ic, 15)} ${l}</span></label>`).join("")}</div>
       <div class="field"><label>날짜</label><select class="input" name="day_date">${dayOptions(e.day_date)}</select></div>
+      ${trip().kind === "trip" ? `<label class="check-line"><input type="checkbox" name="to_sheet" ${toSheetOf(e) ? "checked" : ""}> 여행 경비 통장에서 나간 돈 <small class="muted">· 가계부 시트에 적기</small></label>` : ""}
       <button class="btn btn-ink btn-block" type="submit">저장</button>
       ${id ? `<button class="btn btn-block btn-ghost danger" type="button" data-act="del-exp" data-id="${id}">${icon("trash", 16)} 삭제</button>` : ""}
     </form>`, { onClose: closed });
@@ -79,7 +84,10 @@ export function openExpense(id) {
     const fd = Object.fromEntries(new FormData(form));
     const amount = fd.cur === "LOCAL" ? Math.round(Number(fd.amount) * b.rate) : Math.round(Number(fd.amount));
     try {
-      await rpc("upsert_expense", { p_trip: T.id, p_exp: { id: id || null, title: fd.title, amount, category: fd.category, day_date: fd.day_date }, p_by: await askName() });
+      const eid = await rpc("upsert_expense", { p_trip: T.id, p_exp: { id: id || null, title: fd.title, amount, category: fd.category, day_date: fd.day_date }, p_by: await askName() });
+      if (trip().kind === "trip" && (eid || id) && !!fd.to_sheet !== toSheetOf(e)) {
+        await rpc("set_expense_sheet", { p_trip: T.id, p_exp: eid || id, p_on: !!fd.to_sheet });
+      }
       s.close();
       toast("저장했어요");
       await reload();
@@ -114,4 +122,55 @@ export function openBudgetSettings() {
       toast(err.message);
     }
   });
+}
+
+// ---------- 여행 지출 → 가계부 시트 '여행 경비 모으기' 탭 ----------
+const sheetOn = () => !!T?.data?.trip?.summary?.sheet_since;
+/** 이 지출이 시트에 적히는지: 직접 고른 값 > 연결을 켠 뒤 적은 지출 */
+export function toSheetOf(e) {
+  if (!e?.id) return sheetOn();
+  if (e.to_sheet === true || e.to_sheet === false) return e.to_sheet;
+  const since = T.data.trip.summary?.sheet_since;
+  return !!since && Date.parse(e.created_at) >= Date.parse(since);
+}
+function sheetBar() {
+  const on = sheetOn();
+  return `<div class="sheet-bar ${on ? "on" : ""}">${icon("wallet", 18)}
+    <span class="grow"><b>여행 경비 통장에 자동으로 적기</b><small>${on ? "켜짐 · 이제부터 적는 지출이 가계부 시트 '여행 경비' 탭에 함께 적혀요" : "켜면 이제부터 적는 지출이 가계부 시트에도 적혀요 · 이전 지출은 그대로"}</small></span>
+    <button class="chip-btn sm ${on ? "" : "strong"}" data-act="sheet-sync" data-on="${on ? "0" : "1"}">${on ? "끄기" : "켜기"}</button></div>`;
+}
+export async function toggleSheetSync(on) {
+  await act(() => rpc("set_sheet_sync", { p_trip: T.id, p_on: on }), on ? "켰어요 · 이제부터 적는 지출이 시트에도 적혀요" : "껐어요 · 이미 적힌 줄은 시트에 그대로 있어요");
+}
+async function loadLinked() {
+  T.sheetLinkedFor = T.id;
+  try {
+    T.sheetLinked = await rpc("sheet_linked", { p_trip: T.id });
+    if (T.tab === "budget") {
+      const y = window.scrollY;
+      (await import("./trip.js?v=2612060608")).render();
+      window.scrollTo(0, y);
+    }
+  } catch {}
+}
+/** 지출이 바뀐 뒤 시트 맞추기 (여러 번 바뀌어도 잠깐 기다렸다 한 번) */
+let syncTimer = 0;
+export function syncSheetSoon() {
+  if (!T || T.data.trip.kind !== "trip") return;
+  if (!sheetOn() && !T.data.expenses.some((e) => e.to_sheet === true) && !(T.sheetLinked || []).length) return;
+  const id = T.id;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    try {
+      const r = await driveFn({ action: "ledger_sync_trip", trip: id });
+      if (r.added || r.updated || r.cleared) toast(`가계부 시트에 반영했어요${r.added ? ` · 추가 ${r.added}` : ""}${r.updated ? ` · 고침 ${r.updated}` : ""}${r.cleared ? ` · 지움 ${r.cleared}` : ""}`);
+      if (r.conflicts) toast(`시트에서 직접 고친 줄 ${r.conflicts}개는 건드리지 않았어요`);
+      if (T?.id === id) {
+        T.sheetLinkedFor = null;
+        if (T.tab === "budget") loadLinked();
+      }
+    } catch (e) {
+      toast(`가계부 시트에 못 적었어요 · ${e.message}`);
+    }
+  }, 1500);
 }
