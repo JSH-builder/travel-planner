@@ -7,6 +7,7 @@
 //  - upload  (POST, 로그인)            : 여행 폴더 안에 '이어 올리기' 업로드 주소 발급 → 파일은 휴대폰에서 구글로 바로 올라감
 //  - token   (POST, 로그인)            : 보기용 접근 토큰(1시간, drive.file = 이 앱이 만든 파일만)
 //  - delete  (POST, 로그인)            : 드라이브 파일 지우기 (이 앱이 만든 파일만 가능)
+//  - ledger  (POST, 로그인)            : 가계부 시트(희희락락 가계부) id — 없으면 소유자가 만들 때 새로 만듦
 //  - reorg   (POST, 소유자)            : 예전 '여행 노트' 폴더 → '희희락락' 이름 바꾸고, 여행·데이트 폴더를 종류별 폴더로 옮기기 (파일 id는 그대로)
 // 로그인 = Supabase 로그인 토큰의 이메일이 허락된 계정(app_members)이거나, 작업기의 소유자 키.
 // 비밀값: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Edge Function Secrets)
@@ -245,6 +246,20 @@ Deno.serve(async (req) => {
       const uploadUrl = res.headers.get("location");
       if (!uploadUrl) return json({ error: "업로드 주소를 받지 못했어요" }, 502);
       return json({ upload_url: uploadUrl });
+    }
+
+    // 가계부 시트: 앱이 직접 만든 시트라 drive.file 권한으로 읽고 쓸 수 있다 (희희락락 폴더 안)
+    if (body.action === "ledger") {
+      const { data: have } = await sb.rpc("_drive_kind_folder", { p_kind: "ledger" });
+      if (have) return json({ id: have, url: `https://docs.google.com/spreadsheets/d/${have}/edit` });
+      if (!who.owner) return json({ error: "소유자만 만들 수 있어요" }, 403);
+      const res = await gapi("/drive/v3/files?fields=id", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "희희락락 가계부", mimeType: "application/vnd.google-apps.spreadsheet", parents: [await rootFolder()] }),
+      });
+      const id = (await res.json()).id as string;
+      await sb.rpc("_drive_kind_folder", { p_kind: "ledger", p_folder: id });
+      return json({ id, url: `https://docs.google.com/spreadsheets/d/${id}/edit`, created: true });
     }
 
     if (body.action === "reorg") {
