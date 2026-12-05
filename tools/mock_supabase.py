@@ -100,7 +100,7 @@ def list_trips(p_owner_key):
         its = [i for i in of_trip("items", t["id"]) if i["category"] in SPOTS]
         first = next((m["path"] for m in sorted(of_trip("media", t["id"]), key=lambda m: m["created_at"]) if m["kind"] == "photo"), None)
         out.append({"kind": t.get("kind", "trip"), **{k: t[k] for k in ("id", "title", "destination", "start_date", "end_date", "status")},
-                    "cover_path": t["cover_path"] or first, "destination_en": (t["summary"] or {}).get("destination_en"),
+                    "cover_path": t["cover_path"] or first, "destination_en": (t["summary"] or {}).get("destination_en"), "review": (t["summary"] or {}).get("review"),
                     "spots": len(its), "visited": sum(i["done"] for i in its), "media": len(of_trip("media", t["id"]))})
     return sorted(out, key=lambda t: t["start_date"] or "", reverse=True)
 
@@ -194,7 +194,7 @@ def clean_links(v):
 
 def enrich_fields():
     return {"links": [], "photos": [], "details": {}, "enrich": None, "enrich_error": None,
-            "end_time": None, "place": None, "lat": None, "lng": None, "stay_min": None}
+            "end_time": None, "place": None, "lat": None, "lng": None, "stay_min": None, "rating": None, "review": None}
 
 
 def upsert_item(p_trip, p_item, p_by=None):
@@ -662,6 +662,32 @@ def save_post(p_trip, p_id, p_day, p_note, p_by=None):
     return p_id
 
 
+def set_review(p_trip, p_item, p_rating=None, p_review=None):
+    i = db["items"].get(p_item)
+    if not i or i["trip_id"] != p_trip:
+        raise RpcError("항목을 찾을 수 없어요")
+    if p_rating is not None:
+        i["rating"] = None if p_rating <= 0 else min(5, p_rating)
+    if p_review is not None:
+        i["review"] = (p_review.strip() or None) and p_review.strip()[:300]
+    i["updated_at"] = now()
+
+
+def set_date_review(p_trip, p_patch):
+    t = trip(p_trip)
+    r = dict((t["summary"] or {}).get("review") or {})
+    if "rating" in p_patch:
+        v = int(p_patch["rating"] or 0)
+        if v <= 0:
+            r.pop("rating", None)
+        else:
+            r["rating"] = min(5, v)
+    if p_patch.get("note_by"):
+        r["notes"] = {**(r.get("notes") or {}), p_patch["note_by"][:20]: (p_patch.get("note") or "").strip()[:300]}
+    t["summary"] = {**(t["summary"] or {}), "review": r}
+    t["updated_at"] = now()
+
+
 def worker_status():
     return {"seen": db.get("worker_seen"), "now": now()}
 
@@ -672,7 +698,7 @@ RPCS = {f.__name__: f for f in (
     trip_status, reset_stuck, claim_job, set_progress, complete_job, fail_job, export_all, legacy_plans,
     migrate_trip, _dev_add_legacy, request_enrich, claim_enrich, finish_enrich, set_item_cost,
     add_voucher, update_voucher, delete_voucher, claim_voucher, finish_voucher,
-    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post)}
+    add_push_sub, remove_push_sub, list_push_subs, drop_push_sub, worker_ping, worker_status, life_home, set_us, save_post, set_review, set_date_review)}
 
 
 

@@ -1,15 +1,15 @@
 /* 지출 탭 (일정 비용 + 직접 기록한 지출 자동 합산) */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051616";
-import { icon } from "./icons.js?v=2612051616";
-import { isMaking, renderRecord } from "./record.js?v=2612051616";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612051616";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052301";
+import { icon } from "./icons.js?v=2612052301";
+import { isMaking, renderRecord } from "./record.js?v=2612052301";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612052301";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612051616";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612051616";
-import { EXP_CATS, T, reload } from "./trip.js?v=2612051616";
-import { act, closed, dayOptions, secHead, trip } from "./trip-shared.js?v=2612051616";
+} from "./util.js?v=2612052301";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612052301";
+import { EXP_CATS, T, reload } from "./trip.js?v=2612052301";
+import { act, closed, dayOptions, secHead, trip } from "./trip-shared.js?v=2612052301";
 
 // ---------- 지출 ----------
 export function budget() {
@@ -32,7 +32,7 @@ export function budget() {
         ${fromPlan ? `<span>일정 비용 ${won(fromPlan)}원 포함</span>` : ""}</p>
     </div>
     <div class="btn-row"><button class="btn btn-ink grow" data-act="exp-add">${icon("plus", 18)} 지출 기록</button>
-      <button class="btn btn-line" data-act="budget-set">${icon("globe", 16)} 환율</button></div>
+      ${T.data.trip.kind === "trip" ? `<button class="btn btn-line" data-act="budget-set">${icon("globe", 16)} 환율</button>` : ""}</div>
     <p class="hint px">일정 탭의 각 일정 옆 '비용'에 넣은 금액도 여기에 자동으로 더해져요.</p>
     ${b.currency && b.rate ? `<div class="converter">${icon("globe", 18)}
       <input class="input" type="number" inputmode="decimal" min="0" step="any" placeholder="${esc(b.currency)}" data-convert>

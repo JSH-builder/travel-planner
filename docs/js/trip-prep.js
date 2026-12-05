@@ -1,15 +1,15 @@
 /* 준비 탭 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051616";
-import { icon } from "./icons.js?v=2612051616";
-import { isMaking, renderRecord } from "./record.js?v=2612051616";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612051616";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052301";
+import { icon } from "./icons.js?v=2612052301";
+import { isMaking, renderRecord } from "./record.js?v=2612052301";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612052301";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612051616";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612051616";
-import { T, reload } from "./trip.js?v=2612051616";
-import { act, closed, itemById, items, secHead, spots, trip } from "./trip-shared.js?v=2612051616";
+} from "./util.js?v=2612052301";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612052301";
+import { T, reload } from "./trip.js?v=2612052301";
+import { act, closed, itemById, items, secHead, spots, trip } from "./trip-shared.js?v=2612052301";
 
 // ---------- 준비 ----------
 export function prep() {

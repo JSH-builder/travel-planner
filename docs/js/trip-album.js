@@ -1,18 +1,18 @@
 /* 앨범 탭 + 사진 보기·표지 고르기·올리기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051616";
-import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612051616";
-import { enqueue } from "./upload-queue.js?v=2612051616";
-import { icon } from "./icons.js?v=2612051616";
-import { isMaking, renderRecord } from "./record.js?v=2612051616";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612051616";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052301";
+import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612052301";
+import { enqueue } from "./upload-queue.js?v=2612052301";
+import { icon } from "./icons.js?v=2612052301";
+import { isMaking, renderRecord } from "./record.js?v=2612052301";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612052301";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612051616";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612051616";
-import { T, header, reload } from "./trip.js?v=2612051616";
-import { thumbTile } from "./trip-schedule.js?v=2612051616";
-import { act, closed, days, itemById, spots, trip } from "./trip-shared.js?v=2612051616";
+} from "./util.js?v=2612052301";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612052301";
+import { T, header, reload } from "./trip.js?v=2612052301";
+import { thumbTile } from "./trip-schedule.js?v=2612052301";
+import { act, closed, days, itemById, spots, trip } from "./trip-shared.js?v=2612052301";
 
 // ---------- 앨범 ----------
 export function album() {
@@ -23,17 +23,19 @@ export function album() {
   const keys = Object.keys(groups).sort((a, b) => (a || "9").localeCompare(b || "9"));
   if (T.data.trip.kind === "life") keys.reverse(); // 일상: 최근 날짜가 맨 위
   return `
-    <div class="spots-hd"><p class="eyebrow">ALBUM</p><h1>앨범 <span class="count">${media.length}</span></h1>
-      <p class="muted">카드와 일정에서 올린 사진·영상도 여기 모여요.</p></div>
-    <button class="upload-bar" data-act="sort-upload">${icon("calendar", 20)}<span><b>찍은 시각으로 일정에 맞춰 올리기</b><small>여러 장 고르면 그 시간대 일정에 알아서 나눠 붙여요 · 올리기 전에 확인</small></span></button>
-    <button class="upload-bar ghost" data-act="upload">${icon("upload", 20)}<span><b>그냥 올리기</b><small>원본 그대로 내 구글 드라이브에 · 크기 제한 없음</small></span></button>
+    <div class="spots-hd"><p class="eyebrow">ALBUM</p><h1>${trip().kind === "trip" ? "앨범" : "사진"} <span class="count">${media.length}</span></h1>
+      <p class="muted">${trip().kind === "trip" ? "카드와 일정에서 올린 사진·영상도 여기 모여요." : "코스와 글에 올린 사진·영상이 여기 다 모여요."}</p></div>
+    ${trip().kind === "trip" ? `<button class="upload-bar" data-act="sort-upload">${icon("calendar", 20)}<span><b>찍은 시각으로 일정에 맞춰 올리기</b><small>여러 장 고르면 그 시간대 일정에 알아서 나눠 붙여요 · 올리기 전에 확인</small></span></button>
+    <button class="upload-bar ghost" data-act="upload">${icon("upload", 20)}<span><b>그냥 올리기</b><small>원본 그대로 내 구글 드라이브에 · 크기 제한 없음</small></span></button>`
+    : `<button class="upload-bar" data-act="upload">${icon("camera", 20)}<span><b>사진·영상 올리기</b><small>원본 그대로 내 구글 드라이브에</small></span></button>
+    ${trip().kind === "date" ? `<button class="link px" data-act="sort-upload">${icon("calendar", 14)} 찍은 시각으로 코스 장소에 나눠 올리기</button>` : ""}`}
     ${media.length ? keys.map((k) => `<section class="album-day">
       <header class="album-hd">${k ? `<span class="day-num sm">${pad2(ds.indexOf(k) + 1 || 0)}</span><b>${dayLabel(k)}</b>` : `<b>날짜 없음</b>`}<small class="muted">${groups[k].length}</small></header>
       <div class="album-grid">${groups[k].map((m) => {
         const it = m.item_id && itemById(m.item_id);
         return `<div class="album-cell">${thumbTile(m)}${it ? `<span class="album-tag">${esc(it.name)}</span>` : ""}</div>`;
       }).join("")}</div></section>`).join("")
-      : `<div class="empty"><p class="eyebrow">NO PHOTOS YET</p><h2>여행의 순간을 모아 보세요</h2></div>`}`;
+      : `<div class="empty"><p class="eyebrow">NO PHOTOS YET</p><h2>${trip().kind === "trip" ? "여행의 순간을 모아 보세요" : "오늘의 순간을 모아 보세요"}</h2></div>`}`;
 }
 
 export function openMedia(id) {

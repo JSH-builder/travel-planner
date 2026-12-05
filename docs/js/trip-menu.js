@@ -1,15 +1,15 @@
 /* 여행 정보 수정·예약 원문·메뉴 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051616";
-import { icon } from "./icons.js?v=2612051616";
-import { isMaking, renderRecord } from "./record.js?v=2612051616";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612051616";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052301";
+import { icon } from "./icons.js?v=2612052301";
+import { isMaking, renderRecord } from "./record.js?v=2612052301";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612052301";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612051616";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612051616";
-import { T, reload } from "./trip.js?v=2612051616";
-import { act, closed, isOwner, trip } from "./trip-shared.js?v=2612051616";
+} from "./util.js?v=2612052301";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612052301";
+import { T, reload } from "./trip.js?v=2612052301";
+import { act, closed, isOwner, trip } from "./trip-shared.js?v=2612052301";
 
 // ---------- 여행 정보·메뉴 ----------
 export function openEditTrip() {
@@ -87,6 +87,15 @@ export const shareLink = () => `${location.origin}${location.pathname}#/trip/${T
 
 export function openMenu() {
   const date = trip().kind === "date";
+  if (date) {
+    return openSheet(`<p class="eyebrow">MENU</p><h2 class="sheet-title">${esc(trip().title)}</h2>
+      <div class="menu-list">
+        <button data-act="edit-trip">${icon("pencil", 20)}<span>데이트 정보 고치기<small>이름·날짜·동네</small></span></button>
+        <button data-act="cover-pick">${icon("image", 20)}<span>오늘의 한 장 고르기<small>데이트 목록의 표지 사진</small></span></button>
+        <button data-act="share">${icon("share", 20)}<span>링크 복사</span></button>
+        ${isOwner() ? `<button class="danger" data-act="delete-trip">${icon("trash", 20)}<span>데이트 삭제</span></button>` : ""}
+      </div>`, { onClose: closed });
+  }
   openSheet(`<p class="eyebrow">MENU</p><h2 class="sheet-title">${esc(trip().title)}</h2>
     <div class="menu-list">
       <button data-act="share">${icon("share", 20)}<span>공유 링크 복사<small>함께 갈 사람에게 이 링크만 보내세요</small></span></button>

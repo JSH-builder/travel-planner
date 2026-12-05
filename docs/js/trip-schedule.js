@@ -1,19 +1,20 @@
 /* 일정 탭 + 고정 일정 편집 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051616";
-import { isLocked, offerFollow } from "./trip-shift.js?v=2612051616";
-import { icon } from "./icons.js?v=2612051616";
-import { isMaking, renderRecord } from "./record.js?v=2612051616";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612051616";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052301";
+import { isLocked, offerFollow } from "./trip-shift.js?v=2612052301";
+import { icon } from "./icons.js?v=2612052301";
+import { isMaking, renderRecord } from "./record.js?v=2612052301";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612052301";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612051616";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612051616";
-import { toMin } from "./geo.js?v=2612051616";
-import { costChip } from "./trip-cost.js?v=2612051616";
-import { voucherChip } from "./trip-voucher.js?v=2612051616";
-import { T, header, reload, schedule } from "./trip.js?v=2612051616";
-import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612051616";
+} from "./util.js?v=2612052301";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612052301";
+import { toMin } from "./geo.js?v=2612052301";
+import { costChip } from "./trip-cost.js?v=2612052301";
+import { voucherChip } from "./trip-voucher.js?v=2612052301";
+import { T, header, reload, schedule } from "./trip.js?v=2612052301";
+import { dateCandidates, dateDayHead } from "./date.js?v=2612052301";
+import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612052301";
 
 // ---------- 일정 ----------
 export function scheduleTab() {
@@ -63,30 +64,36 @@ export function dayBlock(d, idx, isToday) {
   const media = T.data.media.filter((m) => m.day_date === d || ids.has(m.item_id));
   const route = nextRoute(timed, d, isToday);
 
+  const date = T.data.trip.kind === "date";
   return `<section class="day ${isToday ? "is-today" : ""}" id="day-${d}">
-    <header class="day-hd">
+    ${date ? dateDayHead(d, sp, dayCost) : `<header class="day-hd">
       <span class="day-num">${pad2(idx + 1)}</span>
       <div class="grow"><p class="eyebrow">DAY ${idx + 1} · ${wdEn(d)}${isToday ? ` · <em>TODAY</em>` : ""}</p>
         <h3>${dayLabel(d)}</h3></div>
       <span class="day-meta">${sp.length ? `<span class="muted small">방문 ${sp.filter((i) => i.done).length}/${sp.length}</span>` : ""}
         ${dayCost ? `<button class="day-cost" data-tab="budget">${won(dayCost)}원</button>` : ""}</span>
     </header>
-    <input class="input-line day-title" data-day-field="title" data-day="${d}" value="${esc(dd.title || "")}" placeholder="이 날의 테마를 적어 보세요" maxlength="100">
+    <input class="input-line day-title" data-day-field="title" data-day="${d}" value="${esc(dd.title || "")}" placeholder="이 날의 테마를 적어 보세요" maxlength="100">`}
 
     ${timed.length || untimedSched.length ? `<ol class="timeline">${timed.map((i, k) =>
         (k ? `<li class="tl-gap" data-leg="${timed[k - 1].id}|${i.id}"><span class="mini-spin"></span></li>` : "") + tlItem(i)).join("")}
         ${untimedSched.map(tlItem).join("")}</ol>`
+      : date ? `<button class="tl-empty" data-act="add-spot" data-day="${d}">${icon("pin", 18)} 갈 곳을 넣어 코스를 만들어 보세요</button>`
       : `<button class="tl-empty" data-act="add-schedule" data-day="${d}">${icon("clock", 18)} 이 날 정해진 일정(항공·체크인·예약)을 넣어 보세요</button>`}
     ${untimed.length ? `<p class="sub-label">시간 미정 ${untimed.length}곳 <small>· '시간 추천'을 누르면 일정 사이 빈 시간에 넣어 드려요</small></p>
       <ul class="rows">${untimed.map((i) => spotRow(i, d)).join("")}</ul>` : ""}
 
-    <div class="day-actions">
+    ${date ? `<div class="day-actions">
+      <button class="chip-btn strong" data-act="add-spot" data-day="${d}">${icon("plus", 16)} 장소 추가</button>
+      <button class="chip-btn" data-act="wish-import">${icon("star", 16)} 찜에서 불러오기</button>
+      <button class="chip-btn" data-act="add-schedule" data-day="${d}">${icon("clock", 16)} 예약·일정</button>
+    </div>${dateCandidates()}` : `<div class="day-actions">
       <button class="chip-btn auto" data-act="day-plan" data-day="${d}">${icon("sparkles", 16)} 자동 짜기</button>
       ${timed.length ? `<button class="chip-btn" data-act="late" data-day="${d}">${icon("clock", 16)} 늦었어요</button>` : ""}
       <button class="chip-btn strong" data-act="add-schedule" data-day="${d}">${icon("plus", 16)} 일정 추가</button>
       <button class="chip-btn" data-act="add-spot" data-day="${d}">${icon("pin", 16)} 스팟</button>
       <button class="chip-btn" data-act="upload" data-day="${d}">${icon("camera", 16)} 사진</button>
-    </div>
+    </div>`}
     ${route ? `<div class="next-route">
       <span class="eyebrow">${icon("map", 13)} ${route.label}</span>
       <p>${route.stops.map((x) => `<b>${esc(x.name.replace(/\s*[(（].*$/, ""))}</b>`).join(" → ")}</p>

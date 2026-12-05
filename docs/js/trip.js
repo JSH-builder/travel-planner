@@ -1,34 +1,35 @@
 /* 여행 화면 핵심: 진입·새로고침·전체 틀·클릭 처리 (화면별 내용은 trip-*.js) */
-import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612051616";
-import { onUploaded } from "./upload-queue.js?v=2612051616";
+import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612052301";
+import { onUploaded } from "./upload-queue.js?v=2612052301";
 onUploaded(() => T && reload().catch(() => {}));
 window.addEventListener("bg-uploaded", () => T && reload().catch(() => {}));
-import "./native.js?v=2612051616";
-import { sortAndUpload } from "./trip-sort.js?v=2612051616";
-import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612051616";
-import { prefetchImages } from "./offline.js?v=2612051616";
-import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612051616";
-import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612051616";
-import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612051616";
-import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612051616";
-import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612051616";
-import { icon } from "./icons.js?v=2612051616";
-import { isMaking, renderRecord } from "./record.js?v=2612051616";
-import { askName, askYes, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612051616";
+import "./native.js?v=2612052301";
+import { sortAndUpload } from "./trip-sort.js?v=2612052301";
+import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612052301";
+import { prefetchImages } from "./offline.js?v=2612052301";
+import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612052301";
+import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612052301";
+import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612052301";
+import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612052301";
+import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612052301";
+import { icon } from "./icons.js?v=2612052301";
+import { isMaking, renderRecord } from "./record.js?v=2612052301";
+import { askName, askYes, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612052301";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612051616";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612051616";
-import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612051616";
-import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612051616";
-import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612051616";
-import { fillCommons, overview } from "./trip-overview.js?v=2612051616";
-import { openPrepEdit, prep } from "./trip-prep.js?v=2612051616";
-import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612051616";
-import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612051616";
-import { bindUs, feedTab, openAnniv, openCopyTo, openPost, openWishImport, usTab } from "./life.js?v=2612051616";
-import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612051616";
+} from "./util.js?v=2612052301";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612052301";
+import { album, openCoverPicker, openMedia, pickAndUpload } from "./trip-album.js?v=2612052301";
+import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612052301";
+import { budget, openBudgetSettings, openExpense } from "./trip-money.js?v=2612052301";
+import { fillCommons, overview } from "./trip-overview.js?v=2612052301";
+import { openPrepEdit, prep } from "./trip-prep.js?v=2612052301";
+import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612052301";
+import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip } from "./trip-shared.js?v=2612052301";
+import { bindMemo, memoTab, rate } from "./date.js?v=2612052301";
+import { bindUs, feedTab, openAnniv, openCopyTo, openPost, openWishImport, usTab } from "./life.js?v=2612052301";
+import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612052301";
 
 export const $app = document.getElementById("app");
 export const TABS = [
@@ -41,7 +42,7 @@ export const TABS = [
 ];
 // 데이트·일상은 하단 메뉴가 다르다
 const KIND_TABS = {
-  date: [["schedule", "calendar", "코스"], ["spots", "pin", "갈 곳"], ["album", "image", "사진"], ["budget", "wallet", "비용"]],
+  date: [["schedule", "calendar", "코스"], ["album", "image", "사진"], ["memo", "heart", "기록"]],
   life: [["feed", "sun", "피드"], ["spots", "star", "찜"], ["album", "image", "사진"], ["us", "heart", "우리"]],
 };
 export const kindOf = () => T?.data?.trip?.kind || "trip";
@@ -184,7 +185,7 @@ export function render() {
   }
   if (!tabsOf().some(([k]) => k === T.tab)) T.tab = homeTab();
   document.body.dataset.kind = kindOf();
-  const view = { overview, schedule: scheduleTab, spots: spotsTab, album, budget, prep, feed: feedTab, us: usTab }[T.tab]();
+  const view = { overview, schedule: scheduleTab, spots: spotsTab, album, budget, prep, feed: feedTab, us: usTab, memo: memoTab }[T.tab]();
   $app.innerHTML = `
     ${header()}
     ${T.tab === "overview" ? "" : jobBanner()}
@@ -205,6 +206,7 @@ export function afterRender() {
     fillWorker($app);
   }
   if (T.tab === "spots") bindSpotSearch($app);
+  if (T.tab === "memo") bindMemo($app);
   if (T.tab === "us") {
     bindUs($app);
     fillPush($app);
@@ -262,6 +264,8 @@ document.addEventListener("click", async (e) => {
   const id = el.dataset.id;
   switch (a) {
     case "menu": return openMenu();
+    case "rate-date": return rate("date", null, Number(el.dataset.v));
+    case "rate-item": return rate("item", id, Number(el.dataset.v));
     case "post-new": return openPost(null);
     case "post-edit": return openPost(id);
     case "copy-to": return openCopyTo(id);

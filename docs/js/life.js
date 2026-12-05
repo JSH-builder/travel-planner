@@ -1,13 +1,13 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612051616";
-import { icon } from "./icons.js?v=2612051616";
-import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612051616";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612051616";
-import { T, reload } from "./trip.js?v=2612051616";
-import { pickAndUpload } from "./trip-album.js?v=2612051616";
-import { thumbTile } from "./trip-schedule.js?v=2612051616";
-import { lazyWiki } from "./wiki.js?v=2612051616";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612051616";
+import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612052301";
+import { icon } from "./icons.js?v=2612052301";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612052301";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612052301";
+import { T, reload } from "./trip.js?v=2612052301";
+import { pickAndUpload } from "./trip-album.js?v=2612052301";
+import { thumbTile } from "./trip-schedule.js?v=2612052301";
+import { lazyWiki } from "./wiki.js?v=2612052301";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612052301";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -155,25 +155,38 @@ export async function openLife(tab = "feed") {
 
 // ---------- 데이트 목록 ----------
 export function datesPage(list) {
-  const dates = list.filter((t) => t.kind === "date").sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
-  const byMonth = {};
-  dates.forEach((t) => (byMonth[(t.start_date || "").slice(0, 7)] ||= []).push(t));
   const today = todayISO();
+  const dates = list.filter((t) => t.kind === "date");
+  const soon = dates.filter((t) => t.start_date && t.start_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const past = dates.filter((t) => !soon.includes(t)).sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
+  const byMonth = {};
+  past.forEach((t) => (byMonth[(t.start_date || "").slice(0, 7)] ||= []).push(t));
+  const heartsRow = (n) => (n ? `<span class="mini-hearts">${[1, 2, 3, 4, 5].map((k) => icon("heart", 13, k <= n ? "fill" : "")).join("")}</span>` : "");
+  // 지난 데이트: 사진이 주인공인 카드 (표지 = 오늘의 한 장), 아래에 하트·한마디
   const card = (t) => {
     const cover = t.cover_path ? fileUrl(t.cover_path) : "";
-    const left = t.start_date ? diff(today, t.start_date) : null;
-    return `<a class="date-card" href="#/trip/${esc(t.id)}/schedule">
-      <span class="date-img ${cover ? "has-img" : ""}" ${cover ? `style="background-image:url('${esc(cover)}')"` : ""}>${cover ? "" : icon("heart", 22)}</span>
-      <span class="grow"><small class="eyebrow">${t.start_date ? esc(dayLabel(t.start_date)) : "날짜 미정"}${left > 0 ? ` · D-${left}` : left === 0 ? " · 오늘" : ""}</small>
-        <b>${esc(t.title)}</b><small class="muted">${[t.destination, t.spots ? `${t.spots}곳` : "", t.media ? `사진 ${t.media}` : ""].filter(Boolean).map(esc).join(" · ")}</small></span>
-      ${icon("next", 16)}</a>`;
+    const rv = t.review || {};
+    const note = Object.entries(rv.notes || {}).find(([, v]) => v);
+    return `<a class="date-photo ${cover ? "has-img" : ""}" href="#/trip/${esc(t.id)}/${cover || rv.rating ? "memo" : "schedule"}">
+      <span class="date-photo-img" ${cover ? `style="background-image:url('${esc(cover)}')"` : ""}>${cover ? "" : icon("heart", 28)}
+        <span class="date-photo-day">${t.start_date ? esc(dayLabel(t.start_date)) : "날짜 미정"}</span></span>
+      <span class="date-photo-tx"><b>${esc(t.title)}</b>${heartsRow(rv.rating)}
+        <small class="muted">${note ? `${esc(note[0])} · ${esc(note[1])}` : [t.destination, t.spots ? `${t.spots}곳` : "", t.media ? `사진 ${t.media}` : ""].filter(Boolean).map(esc).join(" · ")}</small></span></a>`;
+  };
+  // 다가오는 데이트: 맨 위에 크게, D-n
+  const next = (t) => {
+    const left = diff(today, t.start_date);
+    return `<a class="date-next" href="#/trip/${esc(t.id)}/schedule"><span class="date-next-d">${left === 0 ? "오늘" : `D-${left}`}</span>
+      <span class="grow"><small class="muted">${esc(dayLabel(t.start_date))}${t.destination ? ` · ${esc(t.destination)}` : ""}</small><b>${esc(t.title)}</b>
+      <small class="muted">${t.spots ? `갈 곳 ${t.spots}곳` : "아직 코스가 비어 있어요"}</small></span>${icon("next", 18)}</a>`;
   };
   $app.innerHTML = `<div class="page home">
     ${kindNav("dates")}
     <header class="page-head"><div class="grow"><p class="eyebrow">OUR DATES</p><h1 class="display sm">데이트 <span class="count">${dates.length}</span></h1></div></header>
-    ${dates.length ? Object.keys(byMonth).map((k) => `<section class="sec"><h3 class="month-hd">${k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : "날짜 미정"}</h3>
-      <div class="date-list">${byMonth[k].map(card).join("")}</div></section>`).join("")
-      : `<div class="empty"><p class="eyebrow">FIRST DATE</p><h2>데이트 한 번 = 카드 한 장</h2><p class="muted">간 곳 순서, 사진, 쓴 돈, 한 줄 메모를 모아 둬요.</p></div>`}
+    ${soon.length ? `<section class="sec"><h3 class="month-hd">다가오는 데이트</h3><div class="date-list">${soon.map(next).join("")}</div></section>` : ""}
+    ${past.length ? Object.keys(byMonth).map((k) => `<section class="sec"><h3 class="month-hd">${k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : "날짜 미정"} <small class="muted">${byMonth[k].length}번</small></h3>
+      <div class="date-grid">${byMonth[k].map(card).join("")}</div></section>`).join("")
+      : soon.length ? "" : `<div class="empty"><p class="eyebrow">FIRST DATE</p><h2>데이트 한 번 = 카드 한 장</h2><p class="muted">코스, 사진, 쓴 돈, 각자 한마디를 모아 둬요.</p></div>`}
   </div>
   <button class="fab wide" data-new-date>${icon("plus", 20)} 새 데이트</button>`;
   $("[data-new-date]").addEventListener("click", openNewDate);
