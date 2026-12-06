@@ -1,0 +1,14 @@
+{
+ "file": "ch.mp4",
+ "seconds": 480.0,
+ "cuts": 153,
+ "shot_avg": 3.12,
+ "shot_median": 3.08,
+ "shot_p10_p90": [
+  0.71,
+  5.33
+ ],
+ "speech_ratio": 0.12,
+ "speech_segments": 40,
+ "loudness_LUFS": "-21.0"
+}

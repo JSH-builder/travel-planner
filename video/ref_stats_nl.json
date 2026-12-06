@@ -1,0 +1,14 @@
+{
+ "file": "nl.mp4",
+ "seconds": 480.0,
+ "cuts": 166,
+ "shot_avg": 2.87,
+ "shot_median": 2.71,
+ "shot_p10_p90": [
+  0.75,
+  4.88
+ ],
+ "speech_ratio": 0.211,
+ "speech_segments": 66,
+ "loudness_LUFS": "-24.0"
+}
