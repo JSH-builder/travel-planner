@@ -1,8 +1,8 @@
 /* 우리 통장: 희희락락 가계부 시트(구글 시트)와 연동 — 자산 현황 · 통장별 내역 · 추가/수정/삭제는 시트에 바로 */
-import { icon } from "./icons.js?v=2612070304";
-import { askYes, closeSheet, openSheet, sheetIsOpen } from "./ui.js?v=2612070304";
-import { $, esc, store, toast, todayISO, won } from "./util.js?v=2612070304";
-import { driveFn } from "./drive.js?v=2612070304";
+import { icon } from "./icons.js?v=2612070306";
+import { askYes, closeSheet, openSheet, sheetIsOpen } from "./ui.js?v=2612070306";
+import { $, esc, store, toast, todayISO, won } from "./util.js?v=2612070306";
+import { driveFn } from "./drive.js?v=2612070306";
 
 const $app = document.getElementById("app");
 let L = null; // 시트 내용 {url, cats, tabs:[{title, account, balance, rows}]}
@@ -22,6 +22,9 @@ const isoOf = (ym, day) => {
   const d = /(\d{1,2})/.exec(day || "");
   return m ? `20${m[1]}-${m[2].padStart(2, "0")}-${String(d ? d[1] : 1).padStart(2, "0")}` : todayISO();
 };
+/** 통장끼리 옮긴 돈 (데이트↔여행 경비 이관·잔금 등): 쓴 돈·들어온 돈 계산과 그래프에서 뺀다. '○○ 이체'(결제 방법)는 진짜 지출이라 그대로 */
+const MOVE = /이관|잔금|통장|경비\s*이동|(데이트|여행|목돈|경비)\s*>|>\s*(데이트|여행|목돈)/;
+export const isMove = (r) => MOVE.test(`${r.sub || ""} ${r.memo || ""}`);
 const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${won(Math.abs(n))}`;
 
 async function load() {
@@ -66,19 +69,21 @@ function draw() {
   const months = [...new Set(data.map((r) => r.ym))].sort((a, b) => ymKey(b).localeCompare(ymKey(a)));
   if (!months.includes(month)) month = months[0] || ymOf(todayISO());
   const inMonth = data.filter((r) => r.ym === month).sort((a, b) => b.row - a.row);
-  const income = inMonth.filter((r) => r.amount > 0).reduce((a, r) => a + r.amount, 0);
-  const spend = inMonth.filter((r) => r.amount < 0).reduce((a, r) => a + r.amount, 0);
+  const real = inMonth.filter((r) => !isMove(r));
+  const moved = inMonth.filter(isMove);
+  const income = real.filter((r) => r.amount > 0).reduce((a, r) => a + r.amount, 0);
+  const spend = real.filter((r) => r.amount < 0).reduce((a, r) => a + r.amount, 0);
   const byCat = {};
-  inMonth.filter((r) => r.amount < 0).forEach((r) => (byCat[r.cat || "기타"] = (byCat[r.cat || "기타"] || 0) - r.amount));
+  real.filter((r) => r.amount < 0).forEach((r) => (byCat[r.cat || "기타"] = (byCat[r.cat || "기타"] || 0) - r.amount));
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   const total = tabs.reduce((a, x) => a + x.balance, 0);
   // 달마다 나간 돈 (최근 6달) + 지난달과 비교
-  const spentIn = (ym) => -data.filter((r) => r.ym === ym && r.amount < 0).reduce((a, r) => a + r.amount, 0);
+  const spentIn = (ym) => -data.filter((r) => r.ym === ym && r.amount < 0 && !isMove(r)).reduce((a, r) => a + r.amount, 0);
   const trend = [...months].reverse().slice(-6).map((m) => ({ m, v: spentIn(m) }));
   const k = months.indexOf(month);
   const prev = k >= 0 && k + 1 < months.length ? months[k + 1] : "";
   const prevCat = {};
-  if (prev) data.filter((r) => r.ym === prev && r.amount < 0).forEach((r) => (prevCat[r.cat || "기타"] = (prevCat[r.cat || "기타"] || 0) - r.amount));
+  if (prev) data.filter((r) => r.ym === prev && r.amount < 0 && !isMove(r)).forEach((r) => (prevCat[r.cat || "기타"] = (prevCat[r.cat || "기타"] || 0) - r.amount));
   const man = (n) => (Math.abs(n) >= 10000 ? `${(Math.abs(n) / 10000).toFixed(Math.abs(n) >= 100000 ? 0 : 1).replace(/\.0$/, "")}만` : `${won(Math.abs(n))}`);
   const diff = (now, before) => (before == null ? "" : now === before ? "지난달과 같아요" : `지난달보다 ${man(now - before)}원 ${now > before ? "▲ 더" : "▼ 덜"} 썼어요`);
   const catDiff = (c, v) => {
@@ -110,12 +115,13 @@ function draw() {
       <div class="money-hd"><h2>${esc(shortName(t))}</h2><small class="muted">${esc(plan(t))}</small></div>
       <div class="chip-scroll month-chips">${months.map((m) => `<button class="chip-btn sm ${m === month ? "on" : ""}" data-m="month" data-v="${esc(m)}">${esc(m.replace(/^\d{2}년/, ""))}</button>`).join("")}</div>
       <div class="inout"><div><small>들어온 돈</small><b class="plus">${signed(income)}</b></div><div><small>나간 돈</small><b class="minus">${signed(spend)}</b></div></div>
+      ${moved.length ? `<p class="hint move-note">통장끼리 옮긴 돈 ${moved.map((r) => signed(r.amount)).join(" · ")}원은 빼고 셌어요</p>` : ""}
       ${chart}
       ${cats.length ? `<div class="cat-bars">${cats.map(([c, v]) => `<div class="cat-bar"><span>${esc(c)}</span><span class="bar"><span style="width:${(v / -spend) * 100}%"></span></span><b>${won(v)}${catDiff(c, v)}</b></div>`).join("")}
         ${prev ? `<p class="hint">▲▼ = ${esc(prev.replace(/^\d{2}년/, ""))}보다 더/덜 쓴 돈</p>` : ""}</div>` : ""}
       <ul class="list ledger-list">${inMonth.map((r) => `<li data-m="edit" data-row="${r.row}">
         <span class="ledger-day">${esc(r.day)}</span>
-        <span class="grow"><b>${esc(r.sub || r.cat)}</b><small>${esc([r.cat, r.memo].filter(Boolean).join(" · "))}</small></span>
+        <span class="grow"><b>${esc(r.sub || r.cat)}</b><small>${esc([isMove(r) ? "통장 이동" : r.cat, r.memo].filter(Boolean).join(" · "))}</small></span>
         <b class="${r.amount < 0 ? "minus" : "plus"}">${signed(r.amount)}</b></li>`).join("") || `<li class="muted">이 달 내역이 없어요</li>`}</ul>
     </section>
   </div>
