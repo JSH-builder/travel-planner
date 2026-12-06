@@ -18,7 +18,7 @@ import urllib.request
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import enrich, push, vouchers, youtube
+from . import enrich, push, videojob, vouchers, youtube
 from .cloud import Cloud, CloudError
 from .planner import (
     DEFAULT_MAX_SEARCHES, BlogResult, Cancelled, PlanResult, RecommendResult, YoutubeResult,
@@ -244,7 +244,7 @@ def process(cloud: Cloud, claimed: dict) -> None:
     data = cloud.rpc("get_trip", p_trip=trip_id)
     trip = data["trip"]
     inp = trip.get("input") or {}
-    label = {"plan": "🧭 새 여행 추천", "recommend": "✨ 추천 더 받기", "blog": "✍️ 블로그 글", "youtube": "📺 유튜브 정리"}.get(kind, kind)
+    label = {"plan": "🧭 새 여행 추천", "recommend": "✨ 추천 더 받기", "blog": "✍️ 블로그 글", "youtube": "📺 유튜브 정리", "video": "🎬 추억 영상"}.get(kind, kind)
     _log(f"{label} 시작: {trip['title']}" + (f" ({params})" if params else ""))
 
     last_sent = [0.0]
@@ -304,6 +304,10 @@ def process(cloud: Cloud, claimed: dict) -> None:
                 s["photo_ids"] = [pid for pid in s["photo_ids"] if pid in media_ids]
             blog["generated_at"] = datetime.now().isoformat(timespec="seconds")
             result = {"blog": blog}
+        elif kind == "video":
+            info = videojob.make(cloud, trip_id, data, on_progress, should_cancel)
+            _log(f"   🎬 {info.get('seconds', '?')}초 · 장면 {info.get('scenes', '?')}개")
+            result = {}
         else:
             raise ValueError(f"알 수 없는 작업: {kind}")
     except Cancelled:

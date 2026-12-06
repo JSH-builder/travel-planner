@@ -1,14 +1,14 @@
 /* 여행 화면 공용: 데이터 도우미·사진·저장·시트 닫기 */
-import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612060656";
-import { icon } from "./icons.js?v=2612060656";
-import { isMaking, renderRecord } from "./record.js?v=2612060656";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612060656";
+import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061315";
+import { icon } from "./icons.js?v=2612061315";
+import { isMaking, renderRecord } from "./record.js?v=2612061315";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061315";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612060656";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612060656";
-import { T, apply, header, reload, render } from "./trip.js?v=2612060656";
+} from "./util.js?v=2612061315";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061315";
+import { T, apply, header, reload, render } from "./trip.js?v=2612061315";
 
 // ---------- 데이터 도우미 ----------
 export const trip = () => T.data.trip;
@@ -156,4 +156,23 @@ export function bindAutosave(root, save) {
     const instant = el.tagName === "SELECT" || el.type === "checkbox";
     el.addEventListener(instant ? "change" : "input", instant ? () => run(el) : debounce(() => run(el), 700));
   });
+}
+
+/** 추억 영상 카드: 만든 영상이 있으면 보기, 만드는 중이면 진행 상황, 없으면 만들기 */
+export function memoryVideoCard() {
+  const t = trip();
+  const made = T.data.media.filter((m) => m.kind === "video" && m.caption === "🎬 추억 영상").sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const busy = ["queued", "generating"].includes(t.status) && t.job?.type === "video";
+  const n = T.data.media.filter((m) => m.caption !== "🎬 추억 영상").length;
+  if (busy) {
+    return `<div class="mv-card busy"><span class="mini-spin"></span><span class="grow"><b>추억 영상 만드는 중</b>
+      <small>${esc(t.progress || (t.status === "queued" ? "노트북 작업기를 기다리는 중" : "잠시만요"))}</small></span></div>`;
+  }
+  if (made.length) {
+    return `<div class="mv-card"><button class="mv-play" data-act="media-open" data-id="${esc(made[0].id)}" aria-label="추억 영상 보기">${icon("play", 22)}</button>
+      <span class="grow"><b>추억 영상</b><small>${esc(timeAgo(made[0].created_at))} 만듦${made.length > 1 ? ` · 모두 ${made.length}개` : ""}</small></span>
+      <button class="chip-btn sm" data-act="make-video">${icon("refresh", 14)} 다시 만들기</button></div>`;
+  }
+  return `<button class="mv-card make" data-act="make-video" ${n ? "" : "disabled"}>${icon("film", 22)}
+    <span class="grow"><b>추억 영상 만들기</b><small>${n ? `사진·영상 ${n}개에서 잘 나온 장면을 골라 음악·자막까지` : "사진·영상을 올리면 만들 수 있어요"}</small></span>${icon("next", 18)}</button>`;
 }

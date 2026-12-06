@@ -1250,3 +1250,16 @@ body.net-busy::after { content: ""; position: fixed; top: var(--safe-t); left: 0
 mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .post.flash { animation: flash 1.6s ease; }
 @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+/* 추억 영상 카드 */
+.mv-card { display: flex; align-items: center; gap: 12px; width: calc(100% - 2 * var(--pad)); margin: 4px var(--pad) 14px; padding: 14px 16px;
+  border-radius: var(--r); background: var(--ink); color: var(--paper); border: 0; text-align: left; font: inherit; }
+.memo-sec .mv-card, .tab-album .mv-card { width: 100%; margin-left: 0; margin-right: 0; }
+.tab-album .mv-card { width: calc(100% - 2 * var(--pad)); margin-left: var(--pad); margin-right: var(--pad); }
+.mv-card.make { cursor: pointer; }
+.mv-card.make:disabled { opacity: .5; }
+.mv-card .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mv-card small { color: color-mix(in srgb, var(--paper) 72%, transparent); font-size: 12.5px; }
+.mv-card .chip-btn { background: transparent; color: var(--paper); border-color: color-mix(in srgb, var(--paper) 40%, transparent); }
+.mv-play { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+.mv-card.busy { background: var(--paper); color: var(--ink); border: 1.5px solid var(--accent); }
+.mv-card.busy small { color: var(--ink-2); }

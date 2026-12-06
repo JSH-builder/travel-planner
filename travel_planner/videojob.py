@@ -1,0 +1,179 @@
+"""추억 영상 작업: 앱의 '추억 영상 만들기' → 원본 사진·영상을 드라이브에서 받아 → tools/video/make_video.py →
+드라이브(그 데이트·여행 폴더)에 올리고 앨범에 '🎬 추억 영상'으로 등록.
+
+영상 도구는 한글 경로를 못 다뤄서 C:\\tn-video 에서 돈다 (video/README.md). 사진·영상은 이 노트북 밖으로 보내지 않는다.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import time
+from datetime import date
+from pathlib import Path
+
+import requests
+from PIL import Image
+
+from .cloud import Cloud, CloudError
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "tools" / "video" / "make_video.py"
+TN = Path(r"C:\tn-video")
+VIDEO_PY = TN / "venv" / "Scripts" / "python.exe"
+CAPTION = "🎬 추억 영상"
+MAX_PHOTOS, MAX_VIDEOS = 150, 25
+SPOTS = {"photo", "food", "cafe", "place", "landmark", "activity", "bar", "schedule"}
+
+
+class VideoError(RuntimeError):
+    pass
+
+
+def _drive(cloud: Cloud, **body) -> dict:
+    r = requests.post(f"{cloud.url}/functions/v1/drive", json={**body, "owner_key": cloud.owner_key},
+                      headers={"apikey": cloud.key, "Content-Type": "application/json"}, timeout=120)
+    data = r.json() if r.content else {}
+    if not r.ok:
+        raise CloudError(f"드라이브 요청 실패 ({r.status_code}): {data.get('error', r.text[:200])}")
+    return data
+
+
+def _ffmpeg_dir() -> str:
+    found = shutil.which("ffmpeg")
+    if found:
+        return str(Path(found).parent)
+    for p in (Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages").glob("Gyan.FFmpeg*/ffmpeg-*/bin"):
+        return str(p)
+    raise VideoError("FFmpeg를 찾지 못했어요 (winget install Gyan.FFmpeg)")
+
+
+def _taken(path: Path, kind: str, ffdir: str) -> str:
+    """찍은 시각 (사진 EXIF / 영상 creation_time). 모르면 빈 값"""
+    try:
+        if kind == "photo":
+            exif = Image.open(path).getexif()
+            raw = exif.get_ifd(0x8769).get(36867) or exif.get(306)
+            if raw:
+                d, t = str(raw).split(" ")[:2]
+                return f"{d.replace(':', '-')}T{t}"
+        else:
+            r = subprocess.run([str(Path(ffdir) / "ffprobe.exe"), "-v", "error", "-show_entries", "format_tags=creation_time",
+                                "-of", "default=nw=1:nk=1", str(path)], capture_output=True, text=True, timeout=30)
+            if r.stdout.strip():
+                return r.stdout.strip()[:19]
+    except Exception:
+        pass
+    return ""
+
+
+def _download(cloud: Cloud, path: str, dest: Path, token: str) -> None:
+    if path.startswith("gd:"):
+        url = f"https://www.googleapis.com/drive/v3/files/{path[3:]}?alt=media"
+        headers = {"Authorization": f"Bearer {token}"}
+    else:
+        url = f"{cloud.url}/storage/v1/object/public/photos/{path}"
+        headers = {}
+    with requests.get(url, headers=headers, stream=True, timeout=300) as r:
+        if not r.ok:
+            raise VideoError(f"원본을 받지 못했어요 ({r.status_code})")
+        with open(dest, "wb") as f:
+            for chunk in r.iter_content(1 << 20):
+                f.write(chunk)
+
+
+def make(cloud: Cloud, trip_id: str, data: dict, on_progress, should_cancel, upload: bool = True) -> dict:
+    if not VIDEO_PY.exists():
+        raise VideoError("영상 도구가 아직 설치되지 않았어요 (C:\\tn-video)")
+    trip = data["trip"]
+    media = [m for m in data.get("media") or [] if m.get("kind") in ("photo", "video") and (m.get("caption") or "") != CAPTION]
+    if not media:
+        raise VideoError("사진·영상이 아직 없어요. 앨범이나 코스에 먼저 올려 주세요")
+    photos = [m for m in media if m["kind"] == "photo"][-MAX_PHOTOS:]
+    videos = [m for m in media if m["kind"] == "video"][-MAX_VIDEOS:]
+
+    work = TN / "work" / trip_id
+    shutil.rmtree(work, ignore_errors=True)
+    (work / "src").mkdir(parents=True)
+    ffdir = _ffmpeg_dir()
+    token = _drive(cloud, action="token")["access_token"]
+
+    files, items = [], {i["id"]: i for i in data.get("items") or []}
+    todo = photos + videos
+    for k, m in enumerate(todo):
+        if should_cancel():
+            raise VideoError("취소됨")
+        ext = ".mp4" if m["kind"] == "video" else ".jpg"
+        dest = work / "src" / f"{k:04d}{ext}"
+        try:
+            _download(cloud, m["path"], dest, token)
+        except Exception as e:
+            on_progress(f"원본 하나를 건너뛰어요 ({e})")
+            continue
+        it = items.get(m.get("item_id")) or {}
+        files.append({"file": str(dest), "kind": m["kind"], "day": m.get("day_date") or it.get("day_date"),
+                      "item": m.get("item_id"), "taken": _taken(dest, m["kind"], ffdir), "path": m["path"]})
+        if k % 5 == 4 or k == len(todo) - 1:
+            on_progress(f"🎬 원본 받는 중 {k + 1}/{len(todo)}")
+
+    if not files:
+        raise VideoError("원본 사진·영상을 받지 못했어요")
+    us = {}
+    try:
+        us = (cloud.rpc("life_home", p_today=date.today().isoformat()) or {}).get("us") or {}
+    except CloudError:
+        pass
+    review = (trip.get("summary") or {}).get("review") or {}
+    cover = next((f["file"] for f in files if f["path"] == trip.get("cover_path")), None)
+    plan = {
+        "kind": trip.get("kind") if trip.get("kind") in ("date", "trip") else "trip",
+        "title": trip["title"], "place": trip.get("destination") or "", "us": {"a": us.get("a"), "b": us.get("b")},
+        "start": trip.get("start_date") or (files[0].get("day") or date.today().isoformat()),
+        "end": trip.get("end_date") or trip.get("start_date"),
+        "rating": review.get("rating") or 0, "notes": review.get("notes") or {}, "cover_file": cover,
+        "items": [{"id": i["id"], "name": i["name"], "area": i.get("area"), "day": i.get("day_date"), "time": i.get("time"),
+                   "review": i.get("review"), "rating": i.get("rating")} for i in items.values() if i.get("category") in SPOTS],
+        "media": [{k: v for k, v in f.items() if k != "path"} for f in files],
+    }
+    plan_path = work / "plan.json"
+    plan_path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    out = work / "memory.mp4"
+
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PATH": ffdir + os.pathsep + os.environ.get("PATH", ""),
+           "TORCH_HOME": str(TN / "cache" / "torch"), "HF_HOME": str(TN / "cache" / "hf"), "XDG_CACHE_HOME": str(TN / "cache")}
+    proc = subprocess.Popen([str(VIDEO_PY), str(SCRIPT), str(plan_path), str(out)], cwd=str(work), env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    tail, info, last_check = [], {}, time.monotonic()
+    for line in proc.stdout:
+        line = line.rstrip()
+        tail = (tail + [line])[-20:]
+        if line.startswith("PROGRESS "):
+            on_progress(f"🎬 {line[9:]}")
+        elif line.startswith("{"):
+            try:
+                info = json.loads(line)
+            except json.JSONDecodeError:
+                pass
+        if time.monotonic() - last_check > 5:
+            last_check = time.monotonic()
+            if should_cancel():
+                proc.kill()
+                raise VideoError("취소됨")
+    if proc.wait() != 0 or not out.exists():
+        raise VideoError("영상 만들기 실패: " + " / ".join(tail[-4:]))
+
+    if not upload:  # 시험용: 올리지 않고 파일 위치만
+        return {**info, "file": str(out)}
+    on_progress("🎬 드라이브에 올리는 중")
+    size = out.stat().st_size
+    name = f"추억영상_{trip['title']}_{plan['start']}.mp4".replace("/", " ")
+    up = _drive(cloud, action="upload", trip=trip_id, title=trip["title"], name=name, mime="video/mp4", size=size)
+    with open(out, "rb") as f:
+        r = requests.put(up["upload_url"], data=f, headers={"Content-Type": "video/mp4", "Content-Length": str(size)}, timeout=1800)
+    if not r.ok:
+        raise VideoError(f"드라이브 업로드 실패 ({r.status_code})")
+    file_id = r.json()["id"]
+    cloud.rpc("add_media", p_trip=trip_id, p_item=None, p_kind="video", p_path=f"gd:{file_id}", p_caption=CAPTION,
+              p_by="희희락락", p_day=plan["start"])
+    shutil.rmtree(work / "build", ignore_errors=True)
+    return info

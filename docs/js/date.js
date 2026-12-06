@@ -1,12 +1,12 @@
 /* 데이트 전용 화면: 코스 머리 · 갈 곳 후보 · '기록' 탭(오늘 몇 점 · 각자 한마디 · 장소별 하트·한 줄 · 쓴 돈) */
-import { rpc } from "./api.js?v=2612060656";
-import { icon } from "./icons.js?v=2612060656";
-import { $$, CATS, dayLabel, esc, isSpot, store, toast, todayISO, won } from "./util.js?v=2612060656";
-import { toMin } from "./geo.js?v=2612060656";
-import { T, render } from "./trip.js?v=2612060656";
-import { avatar, usInfo } from "./life.js?v=2612060656";
-import { dateTabIndex, ledgerNow, ledgerRowsOn, openLedgerForm, refreshLedger } from "./money.js?v=2612060656";
-import { bgAttrs, coverOf, trip } from "./trip-shared.js?v=2612060656";
+import { rpc } from "./api.js?v=2612061315";
+import { icon } from "./icons.js?v=2612061315";
+import { $$, CATS, dayLabel, esc, isSpot, store, toast, todayISO, won } from "./util.js?v=2612061315";
+import { toMin } from "./geo.js?v=2612061315";
+import { T, render } from "./trip.js?v=2612061315";
+import { avatar, usInfo } from "./life.js?v=2612061315";
+import { dateTabIndex, ledgerNow, ledgerRowsOn, openLedgerForm, refreshLedger } from "./money.js?v=2612061315";
+import { bgAttrs, coverOf, trip, memoryVideoCard } from "./trip-shared.js?v=2612061315";
 
 export const isDate = () => T?.data?.trip?.kind === "date";
 
@@ -66,6 +66,7 @@ export function memoTab() {
       <button class="chip-btn sm memo-cover-btn" data-act="cover-pick">${icon("image", 14)} ${cover ? "오늘의 한 장 바꾸기" : "오늘의 한 장 고르기"}</button>
     </div>
 
+    <div class="memo-sec">${memoryVideoCard()}</div>
     <section class="memo-sec center">
       <p class="eyebrow">오늘 데이트 몇 점?</p>
       ${hearts(r.rating, "rate-date", "", 34)}
