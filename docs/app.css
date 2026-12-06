@@ -1271,6 +1271,11 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .song span .ic { grid-row: span 2; color: var(--accent); }
 .song small { color: var(--ink-2); font-size: 12px; }
 .song input:checked + span { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.song span { position: relative; }
+.song-play { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--paper); border: 1.5px solid var(--line); color: var(--ink); cursor: pointer; }
+.song-play.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.song span:has(.song-play) { padding-right: 56px; }
 .song.wait span { opacity: .65; border-style: dashed; }
 [data-add-song] { margin-top: 10px; }
 [data-add-song].busy { pointer-events: none; opacity: .7; }

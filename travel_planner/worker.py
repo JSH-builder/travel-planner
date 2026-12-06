@@ -433,6 +433,7 @@ def run(cloud: Cloud, youtube_api_key: str = "", vapid_private_key: str = "") ->
                 last_backup = time.monotonic()
             videojob.sync_music(cloud)  # 앱에서 올린 노래 (드라이브 희희락락/음악) → 노래 폴더
             videojob.publish_songs(cloud)  # 영상용 노래 목록 (앱에서 고르기)
+            videojob.sync_previews(cloud)  # 노래 15초 미리 듣기 (앱에서 ▶)
             job = cloud.owner_rpc("claim_job")
             if job:
                 process(cloud, job)

@@ -158,6 +158,104 @@ def sync_music(cloud: Cloud) -> None:
         _published[1] = 0.0  # 목록 바로 다시 알림
 
 
+PREVIEW_FILE = MUSIC_DIR / ".previews.json"  # 노래 이름 → {id, mtime}
+FOLDER = "application/vnd.google-apps.folder"
+GAPI = "https://www.googleapis.com"
+_previewed = [0.0]
+
+
+def _gfind(token: str, q: str) -> str | None:
+    r = requests.get(f"{GAPI}/drive/v3/files", params={"q": q, "fields": "files(id)", "pageSize": 1},
+                     headers={"Authorization": f"Bearer {token}"}, timeout=30)
+    r.raise_for_status()
+    files = r.json().get("files") or []
+    return files[0]["id"] if files else None
+
+
+def _preview_folder(cloud: Cloud, token: str) -> str:
+    """드라이브 희희락락/음악/미리듣기 폴더 (없으면 만듦)"""
+    have = _gfind(token, f"name = '미리듣기' and mimeType = '{FOLDER}' and trashed = false")
+    if have:
+        return have
+    _drive(cloud, action="music_list")  # 음악 폴더가 없으면 서버가 만들어 둠
+    parent = _gfind(token, f"name = '음악' and mimeType = '{FOLDER}' and trashed = false")
+    r = requests.post(f"{GAPI}/drive/v3/files?fields=id", json={"name": "미리듣기", "mimeType": FOLDER, **({"parents": [parent]} if parent else {})},
+                      headers={"Authorization": f"Bearer {token}"}, timeout=30)
+    r.raise_for_status()
+    return r.json()["id"]
+
+
+def _clip(song: Path, out: Path) -> None:
+    """15초 미리 듣기: 곡의 30% 지점(최대 60초)부터, 앞뒤 살짝 페이드"""
+    ffdir = _ffmpeg_dir()
+    dur = 0.0
+    try:
+        r = subprocess.run([str(Path(ffdir) / "ffprobe.exe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(song)],
+                           capture_output=True, text=True, timeout=30)
+        dur = float(r.stdout.strip() or 0)
+    except (ValueError, subprocess.SubprocessError):
+        pass
+    start = min(60.0, dur * 0.3) if dur > 20 else 0.0
+    subprocess.run([str(Path(ffdir) / "ffmpeg.exe"), "-y", "-loglevel", "error", "-ss", f"{start:.1f}", "-t", "15", "-i", str(song),
+                    "-af", "afade=t=in:d=0.5,afade=t=out:st=13.5:d=1.5", "-ac", "2", "-b:a", "96k", str(out)],
+                   check=True, timeout=120)
+
+
+def sync_previews(cloud: Cloud) -> None:
+    """노래마다 15초 미리 듣기를 드라이브에 올리고 목록을 앱에 알림 (2분마다, 바뀐 것만)"""
+    if time.monotonic() - _previewed[0] < 120:
+        return
+    _previewed[0] = time.monotonic()
+    try:
+        have = json.loads(PREVIEW_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        have = {}
+    now = {f: (MUSIC_DIR / f).stat().st_mtime for f in songs()}
+    gone = [k for k in have if k not in now]
+    todo = [f for f in now if f not in have or have[f].get("mtime") != now[f]]
+    if not gone and not todo and have.get("_published"):
+        return
+    try:
+        token = _drive(cloud, action="token")["access_token"]
+    except Exception:
+        return
+    stale = [have.pop(k)["id"] for k in gone if have.get(k, {}).get("id")]
+    if todo:
+        try:
+            folder = _preview_folder(cloud, token)
+        except Exception:
+            return
+        tmp = TN / "work" / "_preview.mp3"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        for f in todo:
+            try:
+                _clip(MUSIC_DIR / f, tmp)
+                meta = {"name": f"미리듣기_{Path(f).stem}.mp3", "parents": [folder]}
+                r = requests.post(f"{GAPI}/upload/drive/v3/files?uploadType=multipart&fields=id",
+                                  headers={"Authorization": f"Bearer {token}"}, timeout=120,
+                                  files={"metadata": (None, json.dumps(meta), "application/json; charset=UTF-8"),
+                                         "file": ("p.mp3", tmp.read_bytes(), "audio/mpeg")})
+                r.raise_for_status()
+            except Exception:
+                continue
+            if have.get(f, {}).get("id"):
+                stale.append(have[f]["id"])
+            have[f] = {"id": r.json()["id"], "mtime": now[f]}
+        tmp.unlink(missing_ok=True)
+    if stale:
+        try:
+            _drive(cloud, action="delete", ids=stale)
+        except Exception:
+            pass
+    try:
+        cloud.owner_rpc("set_worker_state", p_key="previews",
+                        p_value={k: f"gd:{v['id']}" for k, v in have.items() if not k.startswith("_")})
+        have["_published"] = True
+    except CloudError:
+        have.pop("_published", None)
+    PREVIEW_FILE.write_text(json.dumps(have, ensure_ascii=False), encoding="utf-8")
+
+
 _published = [None, 0.0]
 
 

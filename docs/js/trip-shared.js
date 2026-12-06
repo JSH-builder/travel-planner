@@ -1,14 +1,14 @@
 /* 여행 화면 공용: 데이터 도우미·사진·저장·시트 닫기 */
-import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061757";
-import { icon } from "./icons.js?v=2612061757";
-import { isMaking, renderRecord } from "./record.js?v=2612061757";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061757";
+import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612070303";
+import { icon } from "./icons.js?v=2612070303";
+import { isMaking, renderRecord } from "./record.js?v=2612070303";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612070303";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612061757";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061757";
-import { T, apply, header, reload, render } from "./trip.js?v=2612061757";
+} from "./util.js?v=2612070303";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612070303";
+import { T, apply, header, reload, render } from "./trip.js?v=2612070303";
 
 // ---------- 데이터 도우미 ----------
 export const trip = () => T.data.trip;
@@ -189,7 +189,14 @@ export async function openVideoSheet() {
       return [];
     }
   };
-  let songs = await load();
+  const loadPv = async () => {
+    try {
+      return (await rpc("video_song_previews")) || {};
+    } catch {
+      return {};
+    }
+  };
+  let [songs, pv] = await Promise.all([load(), loadPv()]);
   let picked = songs[0] || "none";
   let waiting = []; // 올렸지만 아직 노트북에 안 온 노래 이름
   const info = (f) => {
@@ -198,7 +205,8 @@ export async function openVideoSheet() {
   };
   const list = () => `${waiting.map((w) => `<div class="song wait"><span>${icon("refresh", 18)}<b>${esc(w)}</b><small>노트북으로 옮기는 중 · 1분쯤 걸려요</small></span></div>`).join("")}
     ${songs.map((f) => `<label class="song"><input type="radio" name="song" value="${esc(f)}" ${f === picked ? "checked" : ""}>
-      <span>${icon("music", 18)}<b>${esc(info(f).name)}</b><small>${esc(info(f).sub)}</small></span></label>`).join("")}
+      <span>${icon("music", 18)}<b>${esc(info(f).name)}</b><small>${esc(info(f).sub)}</small>
+        ${pv[f] ? `<button type="button" class="song-play" data-play="${esc(f)}" aria-label="15초 미리 듣기">${icon("play", 16)}</button>` : ""}</span></label>`).join("")}
     <label class="song"><input type="radio" name="song" value="none" ${picked === "none" ? "checked" : ""}>
       <span>${icon("sparkles", 18)}<b>잔잔한 피아노</b><small>노래 없이 · 직접 만든 음악</small></span></label>`;
   s.el.innerHTML = `<p class="eyebrow">MEMORY FILM</p><h2 class="sheet-title">추억 영상 만들기</h2>
@@ -210,7 +218,40 @@ export async function openVideoSheet() {
     <p class="hint">노트북 작업기가 켜져 있어야 하고, 몇 분 걸려요. 내 노래가 들어간 영상은 개인용으로만 간직하세요 (SNS에 올리면 막힐 수 있어요).</p>
     <div class="sheet-cta"><button class="btn btn-ink btn-block" data-make>${icon("film", 18)} 만들기</button></div>`;
   const box = s.el.querySelector("[data-songs]");
-  const redraw = () => (box.innerHTML = list());
+  const redraw = () => {
+    stop();
+    box.innerHTML = list();
+  };
+  // 15초 미리 듣기 (노트북이 만들어 드라이브에 올려 둔 것)
+  const audio = new Audio();
+  let playing = null;
+  const mark = () => box.querySelectorAll("[data-play]").forEach((b) => {
+    const on = b.dataset.play === playing;
+    b.classList.toggle("on", on);
+    b.innerHTML = icon(on ? "pause" : "play", 16);
+  });
+  function stop() {
+    audio.pause();
+    playing = null;
+    mark();
+  }
+  audio.addEventListener("ended", stop);
+  audio.addEventListener("error", () => playing && (stop(), toast("미리 듣기를 불러오지 못했어요")));
+  audio.addEventListener("timeupdate", () => !s.el.isConnected && stop()); // 창을 닫으면 멈춤
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-play]");
+    if (!b) return;
+    e.preventDefault();
+    const f = b.dataset.play;
+    if (playing === f) return stop();
+    playing = f;
+    audio.src = fileUrl(pv[f]);
+    audio.play().catch(() => playing === f && stop());
+    picked = f; // 들어 본 노래를 바로 고름
+    const r = box.querySelector(`input[name=song][value="${CSS.escape(f)}"]`);
+    if (r) r.checked = true;
+    mark();
+  });
   box.addEventListener("change", (e) => e.target.name === "song" && (picked = e.target.value));
   let timer = null;
   const poll = () => {
@@ -219,6 +260,7 @@ export async function openVideoSheet() {
     const tick = async () => {
       if (!s.el.isConnected || !waiting.length || ++tries > 20) return;
       const now = await load();
+      pv = await loadPv();
       if (now.join("|") !== songs.join("|")) {
         const fresh = now.filter((f) => !songs.includes(f));
         songs = now;
@@ -237,7 +279,7 @@ export async function openVideoSheet() {
     if (!file) return;
     const btn = s.el.querySelector("[data-add-song]");
     try {
-      const { uploadSong } = await import("./drive.js?v=2612061757");
+      const { uploadSong } = await import("./drive.js?v=2612070303");
       btn.classList.add("busy");
       await uploadSong(file, (p) => (btn.querySelector("[data-l]").textContent = `올리는 중 ${Math.round(p * 100)}%`));
       waiting.push(file.name.replace(/\.[^.]+$/, ""));
@@ -254,6 +296,7 @@ export async function openVideoSheet() {
   s.el.querySelector("[data-make]").addEventListener("click", async () => {
     const music = s.el.querySelector("input[name=song]:checked")?.value || "none";
     clearTimeout(timer);
+    stop();
     s.close(true);
     await act(() => rpc("request_job", { p_trip: T.id, p_type: "video", p_params: { music } }), "영상 만들기를 시작했어요");
   });
