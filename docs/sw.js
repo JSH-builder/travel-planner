@@ -4,7 +4,7 @@
  * - 사진(내 저장소·위키미디어)·글꼴: 저장본 먼저 → 없으면 받아서 저장 (본 사진은 오프라인에서도 보임)
  * - 여행 데이터(Supabase 함수 호출)는 POST라 여기서 다루지 않고 js/offline.js가 저장한다
  */
-const SHELL = "shell-2612061739";
+const SHELL = "shell-2612061746";
 const MEDIA = "media-v1";
 const MEDIA_MAX = 800; // 사진 저장 최대 개수 (넘으면 오래된 것부터 지움)
 
@@ -77,6 +77,19 @@ self.addEventListener("notificationclick", (e) => {
 
 // 구글 드라이브 파일: 앱 안 주소 __drive/파일ID → 드라이브에서 가져오기 (토큰은 화면이 drive-token 저장소에 넣어 둠)
 // 사진은 받아서 저장(오프라인에서도 보임), 영상은 필요한 부분(Range)만 그때그때
+const sizes = new Map();
+async function driveSize(id, token) {
+  if (sizes.has(id)) return sizes.get(id);
+  try {
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=size`, { headers: { Authorization: `Bearer ${token}` } });
+    const n = Number((await r.json()).size) || 0;
+    if (n) sizes.set(id, n);
+    return n;
+  } catch {
+    return 0;
+  }
+}
+
 async function driveFetch(req, url) {
   const id = decodeURIComponent(url.pathname.split("/__drive/")[1] || "");
   const range = req.headers.get("range");
@@ -98,6 +111,20 @@ async function driveFetch(req, url) {
     if (!range && res.ok && (res.headers.get("content-type") || "").startsWith("image/")) {
       await cache.put(key, res.clone());
       trimCache(cache);
+    }
+    // 아이폰 영상: 드라이브가 Content-Range를 가려서(CORS) 보내므로 직접 채워 줘야 재생됨
+    if (range && res.status === 206) {
+      const m = range.match(/bytes=(\d+)-/);
+      const len = Number(res.headers.get("content-length"));
+      const total = await driveSize(id, t.token);
+      if (m && len && total) {
+        const start = Number(m[1]);
+        return new Response(res.body, {
+          status: 206,
+          headers: { "Content-Type": res.headers.get("content-type") || "video/mp4", "Content-Length": String(len),
+            "Content-Range": `bytes ${start}-${start + len - 1}/${total}`, "Accept-Ranges": "bytes" },
+        });
+      }
     }
     return res;
   } catch {
