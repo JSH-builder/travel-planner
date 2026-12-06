@@ -3,6 +3,7 @@ package io.github.jshbuilder.travelnote;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -12,6 +13,8 @@ import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.DocumentsContract;
+import android.provider.MediaStore;
+import android.os.Environment;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.util.Size;
@@ -42,6 +45,9 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -254,5 +260,58 @@ public class BgUploadPlugin extends Plugin {
         } catch (Exception e) {
             call.reject(e.getMessage());
         }
+    }
+
+    /** 사진·영상을 휴대폰 갤러리에 저장: {url, auth?, name, mime} → 사진/영상 앱의 '희희락락' 앨범 */
+    @PluginMethod
+    public void saveUrl(PluginCall call) {
+        String url = call.getString("url");
+        String auth = call.getString("auth");
+        String mime = call.getString("mime", "image/jpeg");
+        String name = call.getString("name", "heehee_" + System.currentTimeMillis());
+        if (url == null || !(url.startsWith("https://"))) {
+            call.reject("잘못된 주소");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            call.reject("이 휴대폰(안드로이드 9 이하)에서는 앱에서 바로 저장할 수 없어요");
+            return;
+        }
+        new Thread(() -> {
+            Uri item = null;
+            ContentResolver cr = getContext().getContentResolver();
+            try {
+                HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+                if (auth != null) con.setRequestProperty("Authorization", auth);
+                con.setConnectTimeout(20000);
+                con.setReadTimeout(60000);
+                if (con.getResponseCode() >= 300) throw new Exception("받기 실패 (" + con.getResponseCode() + ")");
+                String type = con.getContentType() != null && (con.getContentType().startsWith("image/") || con.getContentType().startsWith("video/")) ? con.getContentType().split(";")[0] : mime;
+                boolean video = type.startsWith("video/");
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, type);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/희희락락");
+                v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                Uri coll = video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                        : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                item = cr.insert(coll, v);
+                if (item == null) throw new Exception("갤러리에 자리를 만들지 못했어요");
+                try (InputStream in = con.getInputStream(); OutputStream out = cr.openOutputStream(item)) {
+                    byte[] buf = new byte[1 << 16];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                ContentValues done = new ContentValues();
+                done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(item, done, null, null);
+                JSObject ret = new JSObject();
+                ret.put("video", video);
+                call.resolve(ret);
+            } catch (Exception e) {
+                if (item != null) try { cr.delete(item, null, null); } catch (Exception ignored) { }
+                call.reject("저장하지 못했어요: " + e.getMessage());
+            }
+        }).start();
     }
 }

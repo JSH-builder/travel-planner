@@ -1,6 +1,6 @@
 /* 화면 부품: 바텀시트, 사진·영상 뷰어, 유튜브 플레이어, 이름 묻기 */
-import { icon } from "./icons.js?v=2612061509";
-import { $, esc, store } from "./util.js?v=2612061509";
+import { icon } from "./icons.js?v=2612061739";
+import { $, esc, store } from "./util.js?v=2612061739";
 
 let current = null; // 열린 시트 {el, close}
 
@@ -185,7 +185,7 @@ export function openViewer(items, index, actions = {}) {
       <input class="viewer-caption" maxlength="500" placeholder="한 줄 설명 (자동 저장)">
       <div class="viewer-actions">
         ${actions.onCover ? `<button class="btn btn-sm light" data-v="cover">${icon("image", 16)} ${esc(actions.coverLabel || "표지로")}</button>` : ""}
-        <a class="btn btn-sm light" data-v="download" download>${icon("download", 16)} 저장</a>
+        <button class="btn btn-sm light" data-v="download">${icon("download", 16)} 저장</button>
         ${actions.onDelete ? `<button class="btn btn-sm light danger" data-v="delete">${icon("trash", 16)} 삭제</button>` : ""}
       </div>
     </div>`;
@@ -205,7 +205,6 @@ export function openViewer(items, index, actions = {}) {
     $(".viewer-meta", wrap).textContent = it.meta || "";
     cap.value = it.caption || "";
     cap.hidden = !actions.onCaption;
-    $('[data-v="download"]', wrap).href = it.src;
     $('[data-v="prev"]', wrap).hidden = i === 0;
     $('[data-v="next"]', wrap).hidden = i === items.length - 1;
   }
@@ -240,6 +239,11 @@ export function openViewer(items, index, actions = {}) {
     if (v === "prev") go(-1);
     if (v === "next") go(1);
     if (v === "cover") actions.onCover(i);
+    if (v === "download") {
+      const it = items[i];
+      const { saveMedia } = await import("./save.js?v=2612061739");
+      saveMedia(it.src, it.kind, actions.saveName || "");
+    }
     if (v === "delete" && (await askYes("이 사진·영상을 삭제할까요?"))) {
       await actions.onDelete(i);
       items.splice(i, 1);

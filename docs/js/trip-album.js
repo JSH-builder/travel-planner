@@ -1,18 +1,18 @@
 /* 앨범 탭 + 사진 보기·표지 고르기·올리기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061509";
-import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612061509";
-import { enqueue } from "./upload-queue.js?v=2612061509";
-import { icon } from "./icons.js?v=2612061509";
-import { isMaking, renderRecord } from "./record.js?v=2612061509";
-import { askYes, askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061509";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061739";
+import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612061739";
+import { enqueue } from "./upload-queue.js?v=2612061739";
+import { icon } from "./icons.js?v=2612061739";
+import { isMaking, renderRecord } from "./record.js?v=2612061739";
+import { askYes, askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061739";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612061509";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061509";
-import { T, header, reload, render } from "./trip.js?v=2612061509";
-import { thumbTile } from "./trip-schedule.js?v=2612061509";
-import { act, closed, days, itemById, spots, trip, memoryVideoCard } from "./trip-shared.js?v=2612061509";
+} from "./util.js?v=2612061739";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061739";
+import { T, header, reload, render } from "./trip.js?v=2612061739";
+import { thumbTile } from "./trip-schedule.js?v=2612061739";
+import { act, closed, days, itemById, spots, trip, memoryVideoCard } from "./trip-shared.js?v=2612061739";
 
 // ---------- 앨범 ----------
 export function album() {
@@ -72,6 +72,7 @@ export function openMediaList(list, idx, after) {
       meta: [m.day_date ? dayLabel(m.day_date) : "", it ? it.name : "", m.by_name, timeAgo(m.created_at)].filter(Boolean).join(" · ") };
   });
   openViewer(view, idx, {
+    saveName: trip().title,
     onCaption: (i, text) => rpc("update_media", { p_trip: T.id, p_media: view[i].id, p_caption: text }).catch((e) => toast(e.message)),
     onDelete: async (i) => {
       const path = await rpc("delete_media", { p_trip: T.id, p_media: view[i].id });
@@ -136,6 +137,7 @@ export function openMedia(id) {
       meta: [m.day_date ? dayLabel(m.day_date) : "", it ? it.name : "", m.by_name, timeAgo(m.created_at)].filter(Boolean).join(" · ") };
   });
   openViewer(view, Math.max(0, view.findIndex((v) => v.id === id)), {
+    saveName: trip().title,
     onCaption: (i, text) => rpc("update_media", { p_trip: T.id, p_media: view[i].id, p_caption: text }).catch((e) => toast(e.message)),
     onDelete: async (i) => {
       const path = await rpc("delete_media", { p_trip: T.id, p_media: view[i].id });
