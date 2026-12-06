@@ -1,17 +1,17 @@
 /* 스팟 탭 + 스팟 상세(사진·정보)·추가·추천 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061321";
-import { icon } from "./icons.js?v=2612061321";
-import { isMaking, renderRecord } from "./record.js?v=2612061321";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061321";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061336";
+import { icon } from "./icons.js?v=2612061336";
+import { isMaking, renderRecord } from "./record.js?v=2612061336";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061336";
 import {
   $, $$, CATS, SPOT_KEYS, bindProfile, dateRange, dayLabel, profileFields, readProfile, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612061321";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061321";
-import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612061321";
-import { T, busy, reload } from "./trip.js?v=2612061321";
-import { checkBtn } from "./trip-schedule.js?v=2612061321";
-import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs, ensureFull } from "./trip-shared.js?v=2612061321";
+} from "./util.js?v=2612061336";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061336";
+import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612061336";
+import { T, busy, reload } from "./trip.js?v=2612061336";
+import { checkBtn } from "./trip-schedule.js?v=2612061336";
+import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs, ensureFull } from "./trip-shared.js?v=2612061336";
 
 // ---------- 스팟 ----------
 export function spotsTab() {
@@ -274,6 +274,7 @@ export function openSpot(id) {
         <button class="btn grow ${i.done ? "btn-accent" : "btn-ink"}" data-act="visit" data-id="${id}">${icon("check", 18)} ${i.done ? "다녀왔어요" : "방문 체크"}</button>
         <button class="btn btn-line" data-act="upload" data-item="${id}" aria-label="사진·영상 올리기">${icon("camera", 18)} 올리기</button>
       </div>
+      ${mediaOf(id).length ? `<button class="link" data-act="item-photos" data-id="${id}">${icon("image", 15)} 올린 사진 ${mediaOf(id).length}장 모아 보기 · 여러 장 지우기</button>` : ""}
       ${t.kind === "life" ? `<button class="plan-cta" data-act="copy-to" data-id="${id}">
         ${icon("heart", 18)}<span><b>데이트·여행에 담기</b><small>다가오는 데이트나 여행의 '갈 곳'으로 복사해요</small></span>${icon("next", 16)}</button>` : `
       <button class="plan-cta" data-act="plan" data-id="${id}">

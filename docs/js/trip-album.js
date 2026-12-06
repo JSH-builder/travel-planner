@@ -1,18 +1,18 @@
 /* 앨범 탭 + 사진 보기·표지 고르기·올리기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061321";
-import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612061321";
-import { enqueue } from "./upload-queue.js?v=2612061321";
-import { icon } from "./icons.js?v=2612061321";
-import { isMaking, renderRecord } from "./record.js?v=2612061321";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061321";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061336";
+import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612061336";
+import { enqueue } from "./upload-queue.js?v=2612061336";
+import { icon } from "./icons.js?v=2612061336";
+import { isMaking, renderRecord } from "./record.js?v=2612061336";
+import { askYes, askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061336";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612061321";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061321";
-import { T, header, reload } from "./trip.js?v=2612061321";
-import { thumbTile } from "./trip-schedule.js?v=2612061321";
-import { act, closed, days, itemById, spots, trip, memoryVideoCard } from "./trip-shared.js?v=2612061321";
+} from "./util.js?v=2612061336";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061336";
+import { T, header, reload, render } from "./trip.js?v=2612061336";
+import { thumbTile } from "./trip-schedule.js?v=2612061336";
+import { act, closed, days, itemById, spots, trip, memoryVideoCard } from "./trip-shared.js?v=2612061336";
 
 // ---------- 앨범 ----------
 export function album() {
@@ -25,6 +25,8 @@ export function album() {
   return `
     <div class="spots-hd"><p class="eyebrow">ALBUM</p><h1>${trip().kind === "trip" ? "앨범" : "사진"} <span class="count">${media.length}</span></h1>
       <p class="muted">${trip().kind === "trip" ? "카드와 일정에서 올린 사진·영상도 여기 모여요." : "코스와 글에 올린 사진·영상이 여기 다 모여요."}</p></div>
+    ${media.length ? `<div class="album-tools">${T.pick ? `<button class="chip-btn sm" data-act="pick-all">${T.pick.size === media.length ? "모두 해제" : "모두 선택"}</button>
+      <button class="chip-btn sm strong" data-act="album-select">취소</button>` : `<button class="chip-btn sm" data-act="album-select">${icon("check", 14)} 선택</button>`}</div>` : ""}
     ${trip().kind === "life" ? "" : memoryVideoCard()}
     ${trip().kind === "trip" ? `<button class="upload-bar" data-act="sort-upload">${icon("calendar", 20)}<span><b>찍은 시각으로 일정에 맞춰 올리기</b><small>여러 장 고르면 그 시간대 일정에 알아서 나눠 붙여요 · 올리기 전에 확인</small></span></button>
     <button class="upload-bar ghost" data-act="upload">${icon("upload", 20)}<span><b>그냥 올리기</b><small>원본 그대로 내 구글 드라이브에 · 크기 제한 없음</small></span></button>`
@@ -34,10 +36,97 @@ export function album() {
       <header class="album-hd">${k ? `<span class="day-num sm">${pad2(ds.indexOf(k) + 1 || 0)}</span><b>${dayLabel(k)}</b>` : `<b>날짜 없음</b>`}<small class="muted">${groups[k].length}</small></header>
       <div class="album-grid">${groups[k].map((m) => {
         const it = m.item_id && itemById(m.item_id);
-        return `<div class="album-cell">${thumbTile(m)}${it ? `<span class="album-tag">${esc(it.name)}</span>` : ""}</div>`;
+        const on = T.pick?.has(m.id);
+        return `<div class="album-cell ${T.pick ? "picking" : ""} ${on ? "picked" : ""}">${thumbTile(m)}${it ? `<span class="album-tag">${esc(it.name)}</span>` : ""}
+          ${T.pick ? `<span class="pick-dot">${icon("check", 14)}</span>` : ""}</div>`;
       }).join("")}</div></section>`).join("")
-      : `<div class="empty"><p class="eyebrow">NO PHOTOS YET</p><h2>${trip().kind === "trip" ? "여행의 순간을 모아 보세요" : "오늘의 순간을 모아 보세요"}</h2></div>`}`;
+      : `<div class="empty"><p class="eyebrow">NO PHOTOS YET</p><h2>${trip().kind === "trip" ? "여행의 순간을 모아 보세요" : "오늘의 순간을 모아 보세요"}</h2></div>`}
+    ${T.pick ? `<div class="pick-bar"><b>${T.pick.size}개 선택</b><button class="btn btn-sm ${T.pick.size ? "btn-danger" : "btn-line"}" data-act="pick-del" ${T.pick.size ? "" : "disabled"}>${icon("trash", 16)} 삭제</button></div>` : ""}`;
 }
+
+/** 여러 개 한 번에 지우기 (앱 기록 + 드라이브 원본) */
+export async function deleteMediaMany(ids) {
+  const paths = [];
+  for (let k = 0; k < ids.length; k += 6) { // 6개씩 나눠서 동시에
+    const got = await Promise.all(ids.slice(k, k + 6).map((id) => rpc("delete_media", { p_trip: T.id, p_media: id }).catch(() => null)));
+    paths.push(...got.filter(Boolean));
+  }
+  await deleteFiles(paths).catch(() => {});
+  return paths.length;
+}
+
+/** 앨범 선택 모드: 누르면 크게 보기 대신 고르기 */
+export function togglePick(id) {
+  if (T.pick.has(id)) T.pick.delete(id);
+  else T.pick.add(id);
+  const y = window.scrollY;
+  render();
+  window.scrollTo(0, y);
+}
+
+/** 주어진 사진·영상만 크게 보기 (넘기기·삭제·설명) */
+export function openMediaList(list, idx, after) {
+  const view = list.map((m) => {
+    const it = m.item_id && itemById(m.item_id);
+    return { id: m.id, path: m.path, src: fileUrl(m.path), kind: m.kind, caption: m.caption || "",
+      meta: [m.day_date ? dayLabel(m.day_date) : "", it ? it.name : "", m.by_name, timeAgo(m.created_at)].filter(Boolean).join(" · ") };
+  });
+  openViewer(view, idx, {
+    onCaption: (i, text) => rpc("update_media", { p_trip: T.id, p_media: view[i].id, p_caption: text }).catch((e) => toast(e.message)),
+    onDelete: async (i) => {
+      const path = await rpc("delete_media", { p_trip: T.id, p_media: view[i].id });
+      await deleteFiles([path]);
+    },
+    onClose: () => (after ? after() : reload()),
+  });
+}
+
+/** 일정·장소에 붙인 사진 모아 보기: 한 화면에 여러 장, 누르면 크게, '선택'으로 여러 장 지우기 */
+export function openItemPhotos(itemId) {
+  const it = itemById(itemId);
+  let pick = null;
+  const s = openSheet("", { onClose: closed, wide: true });
+  const list = () => T.data.media.filter((m) => m.item_id === itemId).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const draw = () => {
+    const ms = list();
+    s.el.innerHTML = `<p class="eyebrow">PHOTOS</p><h2 class="sheet-title">${esc(it?.name || "사진")} <span class="count">${ms.length}</span></h2>
+      <div class="album-tools in-sheet">${ms.length ? (pick ? `<button class="chip-btn sm" data-g="all">${pick.size === ms.length ? "모두 해제" : "모두 선택"}</button>
+        <button class="chip-btn sm strong" data-g="mode">취소</button>` : `<button class="chip-btn sm" data-g="mode">${icon("check", 14)} 선택</button>`) : ""}
+        <button class="chip-btn sm" data-act="upload" data-item="${esc(itemId)}" data-day="${esc(it?.day_date || "")}">${icon("camera", 14)} 더 올리기</button></div>
+      ${ms.length ? `<div class="album-grid sheet-grid">${ms.map((m, k) => `<div class="album-cell ${pick ? "picking" : ""} ${pick?.has(m.id) ? "picked" : ""}">
+        <button class="thumb" data-g="tap" data-k="${k}" aria-label="${m.kind === "video" ? "영상" : "사진"} ${k + 1}">
+          ${m.kind === "video" ? `<video src="${esc(fileUrl(m.path))}#t=0.1" preload="metadata" muted playsinline></video><span class="play">${icon("play", 16)}</span>`
+            : `<img src="${esc(fileUrl(m.path))}" alt="" loading="lazy">`}</button>
+        ${pick ? `<span class="pick-dot">${icon("check", 14)}</span>` : ""}</div>`).join("")}</div>`
+        : `<p class="muted center">아직 이 일정에 올린 사진이 없어요.</p>`}
+      ${pick ? `<div class="sheet-cta"><button class="btn btn-block ${pick.size ? "btn-danger" : "btn-line"}" data-g="del" ${pick.size ? "" : "disabled"}>${icon("trash", 16)} ${pick.size}개 삭제</button></div>` : ""}`;
+  };
+  draw();
+  T.afterReload = () => s.el.isConnected && draw();
+  s.el.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-g]");
+    if (!b) return;
+    const ms = list();
+    const g = b.dataset.g;
+    if (g === "mode") pick = pick ? null : new Set();
+    if (g === "all") pick = pick.size === ms.length ? new Set() : new Set(ms.map((m) => m.id));
+    if (g === "tap") {
+      const m = ms[Number(b.dataset.k)];
+      if (!pick) return openMediaList(ms, Number(b.dataset.k), () => reload().then(() => s.el.isConnected && draw()));
+      if (pick.has(m.id)) pick.delete(m.id);
+      else pick.add(m.id);
+    }
+    if (g === "del") {
+      if (!(await askYes(`사진·영상 ${pick.size}개를 지울까요?\n구글 드라이브의 원본도 함께 지워져요.`))) return;
+      const n = await deleteMediaMany([...pick]);
+      pick = null;
+      toast(`${n}개를 지웠어요`);
+      await reload();
+    }
+    draw();
+  });
+}
+
 
 export function openMedia(id) {
   const list = [...T.data.media].sort((a, b) => (a.day_date || "9").localeCompare(b.day_date || "9") || a.created_at.localeCompare(b.created_at));

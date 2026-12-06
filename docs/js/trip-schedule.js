@@ -1,20 +1,20 @@
 /* 일정 탭 + 고정 일정 편집 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061321";
-import { isLocked, offerFollow } from "./trip-shift.js?v=2612061321";
-import { icon } from "./icons.js?v=2612061321";
-import { isMaking, renderRecord } from "./record.js?v=2612061321";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061321";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061336";
+import { isLocked, offerFollow } from "./trip-shift.js?v=2612061336";
+import { icon } from "./icons.js?v=2612061336";
+import { isMaking, renderRecord } from "./record.js?v=2612061336";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061336";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612061321";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061321";
-import { toMin } from "./geo.js?v=2612061321";
-import { costChip } from "./trip-cost.js?v=2612061321";
-import { voucherChip } from "./trip-voucher.js?v=2612061321";
-import { T, header, reload, schedule } from "./trip.js?v=2612061321";
-import { dateCandidates, dateDayHead } from "./date.js?v=2612061321";
-import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612061321";
+} from "./util.js?v=2612061336";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061336";
+import { toMin } from "./geo.js?v=2612061336";
+import { costChip } from "./trip-cost.js?v=2612061336";
+import { voucherChip } from "./trip-voucher.js?v=2612061336";
+import { T, header, reload, schedule } from "./trip.js?v=2612061336";
+import { dateCandidates, dateDayHead } from "./date.js?v=2612061336";
+import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612061336";
 
 // ---------- 일정 ----------
 export function scheduleTab() {
@@ -172,14 +172,14 @@ function tlItem(i) {
       <button class="tl-time" data-act="tl-menu" data-id="${i.id}" aria-label="${esc(i.name)} 시간 바꾸기·빼기">${range || "—"}</button>
       <span class="tl-dot">${icon("clock", 14)}</span>
       <span class="tl-body"><b>${isLocked(i) ? `<span class="lock-mark" title="고정 일정">🔒</span>` : ""}${esc(i.name)}</b>${i.place || i.note ? `<small>${esc([i.place, i.note].filter(Boolean).join(" · "))}</small>` : ""}</span>
-      ${mediaOf(i.id).length ? `<button class="m-chip" data-act="gal-open" data-id="${i.id}" data-idx="0" aria-label="이 일정 사진 보기">${icon("camera", 13)}${mediaOf(i.id).length}</button>` : ""}${voucherChip(i)}${costChip(i)}</li>`;
+      ${mediaOf(i.id).length ? `<button class="m-chip" data-act="item-photos" data-id="${i.id}" aria-label="이 일정 사진 모아 보기">${icon("camera", 13)}${mediaOf(i.id).length}</button>` : ""}${voucherChip(i)}${costChip(i)}</li>`;
   }
   return `<li class="tl-item spot ${i.done ? "done" : ""}" style="--cat:${CATS[i.category].color}">
     <button class="tl-time" data-act="tl-menu" data-id="${i.id}" aria-label="${esc(i.name)} 시간 바꾸기·빼기">${range}</button>
     <span class="tl-dot cat">${icon(CATS[i.category].ic, 14)}</span>
     <button class="tl-body" data-act="spot-open" data-id="${i.id}"><b>${isLocked(i) ? `<span class="lock-mark" title="고정 일정">🔒</span>` : ""}${esc(i.name)}</b>
       <small>${esc([CATS[i.category].label, i.details?.price_range || i.area].filter(Boolean).join(" · "))}</small></button>
-    ${mediaOf(i.id).length ? `<button class="m-chip" data-act="gal-open" data-id="${i.id}" data-idx="0" aria-label="이 일정 사진 보기">${icon("camera", 13)}${mediaOf(i.id).length}</button>` : ""}${voucherChip(i)}${costChip(i)}
+    ${mediaOf(i.id).length ? `<button class="m-chip" data-act="item-photos" data-id="${i.id}" aria-label="이 일정 사진 모아 보기">${icon("camera", 13)}${mediaOf(i.id).length}</button>` : ""}${voucherChip(i)}${costChip(i)}
     ${checkBtn(i)}</li>`;
 }
 

@@ -1,18 +1,18 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612061321";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612061321";
-import { icon } from "./icons.js?v=2612061321";
-import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612061321";
-import { moneyPage } from "./money.js?v=2612061321";
-import { searchPage } from "./search.js?v=2612061321";
-import { recapPage } from "./recap.js?v=2612061321";
-import { ourMap, stopMap } from "./map.js?v=2612061321";
-import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612061321";
-import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612061321";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612061321";
-import { lazyWiki } from "./wiki.js?v=2612061321";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612061321";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612061321";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612061336";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612061336";
+import { icon } from "./icons.js?v=2612061336";
+import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612061336";
+import { moneyPage } from "./money.js?v=2612061336";
+import { searchPage } from "./search.js?v=2612061336";
+import { recapPage } from "./recap.js?v=2612061336";
+import { ourMap, stopMap } from "./map.js?v=2612061336";
+import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612061336";
+import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612061336";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612061336";
+import { lazyWiki } from "./wiki.js?v=2612061336";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612061336";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612061336";
 
 const $app = document.getElementById("app");
 
