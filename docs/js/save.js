@@ -2,10 +2,10 @@
  * - 갤럭시 앱: 안드로이드가 직접 받아 갤러리 '희희락락' 앨범에 저장 (큰 영상도 OK)
  * - 아이폰·웹: 파일을 받아 공유 창을 열어 줌 → '비디오 저장' / '이미지 저장' (안 되면 내려받기)
  */
-import { bg } from "./native.js?v=2612061746";
-import { driveFn } from "./drive.js?v=2612061746";
-import { askYes } from "./ui.js?v=2612061746";
-import { toast } from "./util.js?v=2612061746";
+import { bg } from "./native.js?v=2612061748";
+import { driveFn } from "./drive.js?v=2612061748";
+import { askYes } from "./ui.js?v=2612061748";
+import { toast } from "./util.js?v=2612061748";
 
 const EXT = { "video/mp4": "mp4", "video/quicktime": "mov", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
 const driveIdOf = (src) => decodeURIComponent((String(src).match(/__drive\/([^/?#]+)/) || [])[1] || "");
@@ -29,7 +29,8 @@ export async function saveMedia(src, kind = "photo", base = "") {
       const r = await plug.saveUrl({ url, auth, name: `${name}.${kind === "video" ? "mp4" : "jpg"}`, mime: mime0 });
       toast(`갤러리 '희희락락' 앨범에 저장했어요${r?.video ? " (동영상)" : ""}`);
     } catch (e) {
-      toast(e.message || "저장하지 못했어요");
+      const old = e?.code === "UNIMPLEMENTED" || /not implemented/i.test(e?.message || "");
+      toast(old ? "휴대폰 저장은 새 앱(희희락락.apk)을 설치해야 돼요" : e.message || "저장하지 못했어요");
     }
     return;
   }
