@@ -59,11 +59,18 @@ public class BgUploadPlugin extends Plugin {
 
     @PluginMethod
     public void pick(PluginCall call) {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        Intent i;
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            // 안드로이드 사진 선택 창 (갤러리처럼 날짜별 사진·영상, 여러 장 고르기). '내 파일' 창 대신
+            i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);
+            i.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, android.provider.MediaStore.getPickImagesMaxLimit());
+        } else {
+            i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
         startActivityForResult(call, i, "picked");
     }
 
@@ -104,6 +111,8 @@ public class BgUploadPlugin extends Plugin {
                 if (n >= 0) o.put("name", c.getString(n));
                 if (s >= 0) o.put("size", c.getLong(s));
                 if (m >= 0) modified = c.getLong(m);
+                int dt = c.getColumnIndex("datetaken"); // 사진 선택 창에서 고른 것: 찍은 시각(ms)
+                if (dt >= 0 && !c.isNull(dt)) modified = c.getLong(dt);
             }
         } catch (Exception ignored) {
         }
