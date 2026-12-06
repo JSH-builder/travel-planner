@@ -1,14 +1,14 @@
 /* 여행 화면 공용: 데이터 도우미·사진·저장·시트 닫기 */
-import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061315";
-import { icon } from "./icons.js?v=2612061315";
-import { isMaking, renderRecord } from "./record.js?v=2612061315";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061315";
+import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061321";
+import { icon } from "./icons.js?v=2612061321";
+import { isMaking, renderRecord } from "./record.js?v=2612061321";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061321";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612061315";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061315";
-import { T, apply, header, reload, render } from "./trip.js?v=2612061315";
+} from "./util.js?v=2612061321";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061321";
+import { T, apply, header, reload, render } from "./trip.js?v=2612061321";
 
 // ---------- 데이터 도우미 ----------
 export const trip = () => T.data.trip;
@@ -175,4 +175,30 @@ export function memoryVideoCard() {
   }
   return `<button class="mv-card make" data-act="make-video" ${n ? "" : "disabled"}>${icon("film", 22)}
     <span class="grow"><b>추억 영상 만들기</b><small>${n ? `사진·영상 ${n}개에서 잘 나온 장면을 골라 음악·자막까지` : "사진·영상을 올리면 만들 수 있어요"}</small></span>${icon("next", 18)}</button>`;
+}
+
+/** 추억 영상 만들기: 노래 고르기 (노트북 노래 폴더에 넣어 둔 것) → 작업기에 요청 */
+export async function openVideoSheet() {
+  const n = T.data.media.filter((m) => (m.caption || "") !== "🎬 추억 영상").length;
+  if (!n) return toast("사진·영상을 먼저 올려 주세요");
+  const s = openSheet(`<div class="loading sheet-loading"><div class="spinner"></div></div>`);
+  let songs = [];
+  try {
+    songs = (await rpc("video_songs")) || [];
+  } catch {}
+  const label = (f) => f.replace(/\.[^.]+$/, "");
+  s.el.innerHTML = `<p class="eyebrow">MEMORY FILM</p><h2 class="sheet-title">추억 영상 만들기</h2>
+    <p class="muted">사진·영상 ${n}개에서 잘 나온 장면을 골라요. 노래를 고르면 <b>박자에 맞춰</b> 컷이 바뀌어요.</p>
+    <div class="song-list">${songs.map((f, k) => `<label class="song"><input type="radio" name="song" value="${esc(f)}" ${k === 0 ? "checked" : ""}>
+        <span>${icon("music", 18)}<b>${esc(label(f))}</b><small>박자에 맞춰 편집</small></span></label>`).join("")}
+      <label class="song"><input type="radio" name="song" value="none" ${songs.length ? "" : "checked"}>
+        <span>${icon("sparkles", 18)}<b>잔잔한 피아노</b><small>노래 없이 · 저작권 걱정 없는 음악</small></span></label></div>
+    ${songs.length ? "" : `<p class="hint">노트북의 <b>C:\\tn-video\\music</b> 폴더에 노래 파일(mp3 등)을 넣으면 여기서 고를 수 있어요. 1분쯤 뒤에 보여요.</p>`}
+    <p class="hint">노트북 작업기가 켜져 있어야 하고, 몇 분 걸려요. 개인용으로만 쓰세요 (노래가 들어간 영상은 SNS에 올리면 막힐 수 있어요).</p>
+    <div class="sheet-cta"><button class="btn btn-ink btn-block" data-make>${icon("film", 18)} 만들기</button></div>`;
+  s.el.querySelector("[data-make]").addEventListener("click", async () => {
+    const music = s.el.querySelector("input[name=song]:checked")?.value || "none";
+    s.close(true);
+    await act(() => rpc("request_job", { p_trip: T.id, p_type: "video", p_params: { music } }), "영상 만들기를 시작했어요");
+  });
 }

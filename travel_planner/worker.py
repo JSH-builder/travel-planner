@@ -305,7 +305,7 @@ def process(cloud: Cloud, claimed: dict) -> None:
             blog["generated_at"] = datetime.now().isoformat(timespec="seconds")
             result = {"blog": blog}
         elif kind == "video":
-            info = videojob.make(cloud, trip_id, data, on_progress, should_cancel)
+            info = videojob.make(cloud, trip_id, data, on_progress, should_cancel, params=params)
             _log(f"   🎬 {info.get('seconds', '?')}초 · 장면 {info.get('scenes', '?')}개")
             result = {}
         else:
@@ -431,6 +431,7 @@ def run(cloud: Cloud, youtube_api_key: str = "", vapid_private_key: str = "") ->
             if time.monotonic() - last_backup > BACKUP_EVERY_SEC:
                 backup(cloud)
                 last_backup = time.monotonic()
+            videojob.publish_songs(cloud)  # 영상용 노래 목록 (앱에서 고르기)
             job = cloud.owner_rpc("claim_job")
             if job:
                 process(cloud, job)

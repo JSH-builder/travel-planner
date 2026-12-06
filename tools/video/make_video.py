@@ -191,7 +191,7 @@ def seg_photo(img, ovl, dur, W, H, out, zoom_in=True):
           f"crop={W}:{H},format=yuv420p[v];[v][1:v]overlay=0:0,format=yuv420p[o]")
     run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(img), "-i", str(ovl),
          "-f", "lavfi", "-t", f"{dur}", "-i", "anullsrc=r=48000:cl=stereo",
-         "-filter_complex", vf, "-map", "[o]", "-map", "2:a", "-t", f"{dur}", "-r", str(FPS),
+         "-filter_complex", vf, "-map", "[o]", "-map", "2:a", "-t", f"{dur:.3f}", "-r", str(FPS),
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", str(out)])
 
 
@@ -201,17 +201,19 @@ def has_audio(path):
     return bool(r.stdout.strip())
 
 
-def seg_video(src, start, dur, ovl, W, H, out):
+def seg_video(src, start, dur, ovl, W, H, out, pad_to=None):
     fit = (f"[0:v]split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=24:2,eq=brightness=-0.08[bg];"
-           f"[b]scale={W}:{H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps={FPS},setsar=1,format=yuv420p[v];"
+           f"[b]scale={W}:{H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps={FPS},setsar=1,format=yuv420p"
+           + (f",tpad=stop_mode=clone:stop_duration={pad_to - dur:.3f}" if pad_to and pad_to > dur + 0.01 else "") + "[v];"
            f"[v][1:v]overlay=0:0,format=yuv420p[o]")
     audio = has_audio(src)
+    total = pad_to if pad_to and pad_to > dur else dur
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", str(src), "-i", str(ovl)]
     if not audio:
-        cmd += ["-f", "lavfi", "-t", f"{dur}", "-i", "anullsrc=r=48000:cl=stereo"]
+        cmd += ["-f", "lavfi", "-t", f"{total}", "-i", "anullsrc=r=48000:cl=stereo"]
     cmd += ["-filter_complex", fit + (";[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.9,afade=t=in:d=0.15,afade=t=out:st="
-                                      f"{max(0, dur - 0.25):.2f}:d=0.25[aa]" if audio else ""),
-            "-map", "[o]", "-map", "[aa]" if audio else "2:a", "-t", f"{dur:.2f}", "-r", str(FPS),
+                                      f"{max(0, dur - 0.25):.2f}:d=0.25,apad=whole_dur={total:.3f}[aa]" if audio else ""),
+            "-map", "[o]", "-map", "[aa]" if audio else "2:a", "-t", f"{total:.3f}", "-r", str(FPS),
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", str(out)]
     run(cmd)
 
@@ -321,6 +323,57 @@ def _fft_conv(a, b):
     return np.fft.irfft(np.fft.rfft(a, size) * np.fft.rfft(b, size), size)[: len(a)].astype(np.float32)
 
 
+# ---------------------------------------------------------------- 노래 박자
+def beat_timeline(song, plan_segs):
+    """노래 박자에 맞춰 장면 길이 정하기.
+    - 한 장면 = 약 3초가 되는 짝수 박 (예: 92BPM → 4박 ≈ 2.6초), 인트로는 그 절반, 엔딩은 두 배
+    - 노래에서 가장 신나는(소리 에너지가 큰) 구간을 마디(4박) 단위로 골라 그 박자에서 시작
+    - 노래가 모자라면 본문 장면을 줄임
+    돌려주는 것: (장면별 길이, 노래 시작 초, 장면 목록)"""
+    import librosa
+    tmp = Path(song).with_name("_beat.wav")
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(song), "-ac", "1", "-ar", "22050", str(tmp)])
+    with wave.open(str(tmp)) as w:
+        y = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
+        sr = w.getframerate()
+    tmp.unlink(missing_ok=True)
+    tempo, beats = librosa.beat.beat_track(y=y, sr=sr, units="time")
+    beats = np.asarray(beats, dtype=float)
+    if len(beats) < 16:
+        raise RuntimeError("노래 박자를 찾지 못했어요")
+    beat = float(np.median(np.diff(beats)))
+    per = max(2, 2 * round(3.0 / beat / 2))            # 본문 한 장면 박 수
+    want = {"intro": max(1, per // 2), "intro_last": per, "body": per, "end": per * 2}
+    rms = librosa.feature.rms(y=y, frame_length=2048, hop_length=512)[0]
+    t_rms = librosa.frames_to_time(np.arange(len(rms)), sr=sr, hop_length=512)
+
+    def energy(a, b):
+        sel = rms[(t_rms >= a) & (t_rms < b)]
+        return float(sel.mean()) if len(sel) else 0.0
+
+    segs = list(plan_segs)
+    while True:
+        need = sum(want[k] for _, k, _ in segs)
+        if need <= len(beats) - 1 or sum(1 for _, k, _ in segs if k == "body") <= 3:
+            break
+        i = max(i for i, (_, k, _) in enumerate(segs) if k == "body")  # 노래가 짧으면 본문 뒤쪽부터 빼기
+        segs.pop(i)
+    need = min(need, len(beats) - 1)
+    best, start = -1.0, 0
+    for b0 in range(0, len(beats) - need, 4):        # 마디 단위
+        e = energy(beats[b0], beats[b0 + need])
+        if e > best:
+            best, start = e, b0
+    t0 = beats[start]
+    marks, idx = [0.0], start
+    for _, k, _ in segs:
+        idx = min(idx + want[k], len(beats) - 1)
+        marks.append(round((beats[idx] - t0) * FPS) / FPS)   # 프레임에 맞춰 반올림 (밀림 없음)
+    durs = [max(0.4, b - a) for a, b in zip(marks, marks[1:])]
+    say(f"노래 박자 {float(np.atleast_1d(tempo)[0]):.0f}BPM · 장면당 {per}박 · {t0:.0f}초 부분부터")
+    return durs, float(t0), segs
+
+
 # ---------------------------------------------------------------- 구성
 def label_day(day):
     d = datetime.strptime(day, "%Y-%m-%d")
@@ -390,29 +443,10 @@ def main(plan_path, out_path):
     title = f"{names} in {plan.get('place')}" if names and plan.get("place") else (plan.get("title") or "우리의 하루")
     date_line = label_day(plan["start"]) + (f" – {label_day(plan['end'])}" if plan.get("end") and plan["end"] != plan["start"] else "")
 
-    segs, k = [], 0
-
-    def add_seg(m, dur, **ovl):
-        nonlocal k
-        ov = work / f"o{k:03d}.png"
-        overlay_png(W, H, ov, **ovl)
-        out = work / f"s{k:03d}.mp4"
-        if m["kind"] == "photo":
-            img = work / f"p{k:03d}.jpg"
-            prep_photo(m["file"], W, H, img)
-            seg_photo(img, ov, dur, W, H, out, zoom_in=k % 2 == 0)
-        else:
-            length = min(dur, m["len"])
-            seg_video(m["file"], m["start"] + (m["len"] - length) / 2, length, ov, W, H, out)
-        segs.append(out)
-        k += 1
-
-    say("인트로 만드는 중")
+    # ---- 장면 목록 먼저 만들고(무엇을, 어떤 글자로) → 길이는 음악 박자 또는 기본값으로
+    plan_segs = []  # (media, 종류, 글자)
     for i, m in enumerate(intro):
-        add_seg(m, INTRO_SHOT if i < len(intro) - 1 else 2.6,
-                **({"title": title, "sub": date_line} if i >= 1 else {}))
-
-    say("장면 만드는 중")
+        plan_segs.append((m, "intro" if i < len(intro) - 1 else "intro_last", {"title": title, "sub": date_line} if i >= 1 else {}))
     seen_place, seen_day, feel_done = set(), set(), set()
     notes = [v for v in (plan.get("notes") or {}).values() if v]
     for i, m in enumerate(chosen):
@@ -430,20 +464,42 @@ def main(plan_path, out_path):
             ov["feel"] = it["review"]
         elif not it and notes and i % 4 == 2:
             ov["feel"] = notes.pop(0)
-        add_seg(m, SHOT, **ov)
-        if i % 3 == 2:
-            say(f"장면 만드는 중 {i + 1}/{len(chosen)}")
+        plan_segs.append((m, "body", ov))
+    plan_segs.append((None, "end", {}))
 
-    say("엔딩 만드는 중")
-    cover = plan.get("cover_file") or max((m for m in kept if m["kind"] == "photo"), key=lambda m: m["score"], default={}).get("file")
-    places = [items[i]["name"] for i in dict.fromkeys(m.get("item") for m in chosen) if i in items]
-    end_img = work / "ending.jpg"
-    ending_image(cover, W, H, end_img, plan.get("title") or title, date_line, int(plan.get("rating") or 0), places, names)
-    ov = work / "o_end.png"
-    overlay_png(W, H, ov)
-    end_seg = work / "s_end.mp4"
-    seg_photo(end_img, ov, 5.0, W, H, end_seg)
-    segs.append(end_seg)
+    song = plan.get("music")
+    music_start = 0.0
+    if song and Path(song).exists():
+        say("노래 박자 분석 중")
+        durs, music_start, plan_segs = beat_timeline(song, plan_segs)
+    else:
+        song = None
+        base = {"intro": INTRO_SHOT, "intro_last": 2.6, "body": SHOT, "end": 5.0}
+        durs = [base[kind_] for _, kind_, _ in plan_segs]
+
+    segs = []
+    for k, ((m, kind_, ovl), dur) in enumerate(zip(plan_segs, durs)):
+        if k % 4 == 0:
+            say(f"장면 만드는 중 {k + 1}/{len(plan_segs)}")
+        ov = work / f"o{k:03d}.png"
+        out = work / f"s{k:03d}.mp4"
+        if kind_ == "end":
+            cover = plan.get("cover_file") or max((x for x in kept if x["kind"] == "photo"), key=lambda x: x["score"], default={}).get("file")
+            places = [items[i]["name"] for i in dict.fromkeys(x.get("item") for x in chosen) if i in items]
+            img = work / "ending.jpg"
+            ending_image(cover, W, H, img, plan.get("title") or title, date_line, int(plan.get("rating") or 0), places, names)
+            overlay_png(W, H, ov)
+            seg_photo(img, ov, dur, W, H, out)
+        elif m["kind"] == "photo":
+            overlay_png(W, H, ov, **ovl)
+            img = work / f"p{k:03d}.jpg"
+            prep_photo(m["file"], W, H, img)
+            seg_photo(img, ov, dur, W, H, out, zoom_in=k % 2 == 0)
+        else:
+            overlay_png(W, H, ov, **ovl)
+            length = min(dur, m["len"])
+            seg_video(m["file"], m["start"] + (m["len"] - length) / 2, length, ov, W, H, out, pad_to=dur)
+        segs.append(out)
 
     say("이어 붙이는 중")
     lst = work / "list.txt"
@@ -453,13 +509,21 @@ def main(plan_path, out_path):
     total = float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(body)]).stdout.strip())
 
     say("음악 넣는 중")
-    music = work / "music.wav"
-    make_music(total, music, seed=abs(hash(plan.get("title", ""))) % 1000)
-    # 영상 속 소리(말소리·현장음)가 나오면 음악이 알아서 작아짐 (sidechain) → 마지막에 음량 -21 LUFS로
-    af = ("[1:a]volume=0.55[m];[m][0:a]sidechaincompress=threshold=0.03:ratio=8:attack=30:release=500[md];"
-          "[0:a][md]amix=inputs=2:duration=first:normalize=0,afade=t=out:st=" + f"{max(0, total - 2):.2f}" + ":d=2,"
-          "loudnorm=I=-21:TP=-2:LRA=11[a];[0:v]fade=t=in:st=0:d=0.6,fade=t=out:st=" + f"{max(0, total - 1.2):.2f}" + ":d=1.2[v]")
-    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(body), "-i", str(music), "-filter_complex", af,
+    vfade = "[0:v]fade=t=in:st=0:d=0.6,fade=t=out:st=" + f"{max(0, total - 1.2):.2f}" + ":d=1.2[v]"
+    if song:
+        # 노래가 주인공: 박자에 맞춘 구간부터, 영상 속 소리는 작게 깔기
+        af = (f"[1:a]atrim=start={music_start:.3f}:duration={total + 0.1:.3f},asetpts=PTS-STARTPTS,aresample=48000,"
+              f"afade=t=in:d=0.4,afade=t=out:st={max(0, total - 2.5):.2f}:d=2.5[m];[0:a]volume=0.22[s];"
+              f"[m][s]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11[a];" + vfade)
+        music_in = song
+    else:
+        music_in = work / "music.wav"
+        make_music(total, music_in, seed=abs(hash(plan.get("title", ""))) % 1000)
+        # 영상 속 소리(말소리·현장음)가 나오면 음악이 알아서 작아짐 (sidechain) → 마지막에 음량 -21 LUFS로
+        af = ("[1:a]volume=0.55[m];[m][0:a]sidechaincompress=threshold=0.03:ratio=8:attack=30:release=500[md];"
+              "[0:a][md]amix=inputs=2:duration=first:normalize=0,afade=t=out:st=" + f"{max(0, total - 2):.2f}" + ":d=2,"
+              "loudnorm=I=-21:TP=-2:LRA=11[a];" + vfade)
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(body), "-i", str(music_in), "-filter_complex", af,
          "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_path)])
     say(f"완료 {total:.0f}초 · 장면 {len(segs)}개 · {'세로' if vertical else '가로'}")

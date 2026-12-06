@@ -23,6 +23,8 @@ TN = Path(r"C:\tn-video")
 VIDEO_PY = TN / "venv" / "Scripts" / "python.exe"
 CAPTION = "🎬 추억 영상"
 MAX_PHOTOS, MAX_VIDEOS = 150, 25
+MUSIC_DIR = TN / "music"  # 영상에 쓸 노래 (개인용, 직접 넣어 둔 파일)
+AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg"}
 SPOTS = {"photo", "food", "cafe", "place", "landmark", "activity", "bar", "schedule"}
 
 
@@ -82,7 +84,40 @@ def _download(cloud: Cloud, path: str, dest: Path, token: str) -> None:
                 f.write(chunk)
 
 
-def make(cloud: Cloud, trip_id: str, data: dict, on_progress, should_cancel, upload: bool = True) -> dict:
+def songs() -> list[str]:
+    """노래 폴더의 파일 이름 (최근에 넣은 것부터)"""
+    if not MUSIC_DIR.exists():
+        return []
+    files = [f for f in MUSIC_DIR.iterdir() if f.suffix.lower() in AUDIO_EXT]
+    return [f.name for f in sorted(files, key=lambda f: -f.stat().st_mtime)]
+
+
+_published = [None, 0.0]
+
+
+def publish_songs(cloud: Cloud) -> None:
+    """앱에서 고를 수 있게 노래 목록을 서버에 알림 (바뀌었거나 10분마다)"""
+    now = songs()
+    if now == _published[0] and time.monotonic() - _published[1] < 600:
+        return
+    try:
+        cloud.owner_rpc("set_worker_state", p_key="songs", p_value=now)
+        _published[0], _published[1] = now, time.monotonic()
+    except CloudError:
+        pass
+
+
+def pick_song(choice: str | None) -> Path | None:
+    """'none' = 직접 만든 잔잔한 음악, 이름 = 그 노래, 빈 값 = 가장 최근에 넣은 노래"""
+    if choice == "none":
+        return None
+    names = songs()
+    if choice and choice in names:
+        return MUSIC_DIR / choice
+    return MUSIC_DIR / names[0] if names else None
+
+
+def make(cloud: Cloud, trip_id: str, data: dict, on_progress, should_cancel, upload: bool = True, params: dict | None = None) -> dict:
     if not VIDEO_PY.exists():
         raise VideoError("영상 도구가 아직 설치되지 않았어요 (C:\\tn-video)")
     trip = data["trip"]
@@ -135,6 +170,12 @@ def make(cloud: Cloud, trip_id: str, data: dict, on_progress, should_cancel, upl
                    "review": i.get("review"), "rating": i.get("rating")} for i in items.values() if i.get("category") in SPOTS],
         "media": [{k: v for k, v in f.items() if k != "path"} for f in files],
     }
+    song = pick_song((params or {}).get("music"))
+    if song:
+        local = work / f"song{song.suffix.lower()}"  # 한글 파일 이름도 문제없게 영문 이름으로 복사
+        shutil.copy(song, local)
+        plan["music"] = str(local)
+        on_progress(f"🎵 {song.stem}에 맞춰 편집해요")
     plan_path = work / "plan.json"
     plan_path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
     out = work / "memory.mp4"

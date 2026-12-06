@@ -1263,3 +1263,11 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .mv-play { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
 .mv-card.busy { background: var(--paper); color: var(--ink); border: 1.5px solid var(--accent); }
 .mv-card.busy small { color: var(--ink-2); }
+/* 추억 영상: 노래 고르기 */
+.song-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.song input { position: absolute; opacity: 0; }
+.song span { display: grid; grid-template-columns: 24px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 12px 14px;
+  border-radius: var(--r-sm); border: 1.5px solid var(--line); cursor: pointer; }
+.song span .ic { grid-row: span 2; color: var(--accent); }
+.song small { color: var(--ink-2); font-size: 12px; }
+.song input:checked + span { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
