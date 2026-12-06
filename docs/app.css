@@ -1271,6 +1271,9 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .song span .ic { grid-row: span 2; color: var(--accent); }
 .song small { color: var(--ink-2); font-size: 12px; }
 .song input:checked + span { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.song.wait span { opacity: .65; border-style: dashed; }
+[data-add-song] { margin-top: 10px; }
+[data-add-song].busy { pointer-events: none; opacity: .7; }
 /* 사진 여러 장 고르기 */
 .album-tools { display: flex; justify-content: flex-end; gap: 6px; margin: -4px var(--pad) 10px; }
 .album-tools.in-sheet { margin: 0 0 10px; justify-content: flex-start; }

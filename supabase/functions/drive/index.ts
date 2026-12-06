@@ -12,7 +12,8 @@
 //      시트 모양: 탭마다 1행 E1=잔액 수식·F1=통장 이름, 2행 제목, 3행부터 A 년/월 · B 일자 · C 대분류 · D 소분류 · E 금액(지출은 -) · F 내용
 //      'A만 있는 줄' = 월 구분줄. 수식·G열 표·서식은 건드리지 않고 A~F 칸만 다룬다
 //  - ledger_sync_trip (POST, 로그인) : 여행 지출을 '여행 경비' 탭에 맞추기 (추가·고치기·비우기)
-//  - reorg   (POST, 소유자)            : 예전 '여행 노트' 폴더 → '희희락락' 이름 바꾸고, 여행·데이트 폴더를 종류별 폴더로 옮기기 (파일 id는 그대로)
+//  - music_upload / music_list (POST, 로그인) : 노래 파일을 희희락락/음악에 올리기 · 목록 (노트북 작업기가 받아 가 추억 영상에 씀)
+//  - reorg   (POST, 소유자)          : 예전 '여행 노트' 폴더 → '희희락락' 이름 바꾸고, 여행·데이트 폴더를 종류별 폴더로 옮기기 (파일 id는 그대로)
 // 로그인 = Supabase 로그인 토큰의 이메일이 허락된 계정(app_members)이거나, 작업기의 소유자 키.
 // 비밀값: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Edge Function Secrets)
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -102,6 +103,7 @@ async function makeFolder(name: string, parent?: string) {
 }
 const ROOT_NAME = "희희락락";
 const KIND_DIR: Record<string, string> = { trip: "여행", date: "데이트", life: "일상" };
+const MUSIC_DIR = "음악"; // 추억 영상에 쓸 노래 (앱에서 올리면 노트북 작업기가 받아 감)
 const clean = (n: string) => n.replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 80) || "기록";
 
 async function rootFolder() {
@@ -135,6 +137,14 @@ async function tripFolder(trip: string, title: string) {
   if (have) return have as string;
   const id = await makeFolder(folderName(info, title), await kindFolder(info.kind || "trip"));
   await sb.rpc("_drive_trip_folder", { p_trip: trip, p_folder: id });
+  return id;
+}
+
+async function musicFolder() {
+  const { data: have } = await sb.rpc("_drive_kind_folder", { p_kind: "music" });
+  if (have) return have as string;
+  const id = await makeFolder(MUSIC_DIR, await rootFolder());
+  await sb.rpc("_drive_kind_folder", { p_kind: "music", p_folder: id });
   return id;
 }
 
@@ -411,6 +421,33 @@ Deno.serve(async (req) => {
       const uploadUrl = res.headers.get("location");
       if (!uploadUrl) return json({ error: "업로드 주소를 받지 못했어요" }, 502);
       return json({ upload_url: uploadUrl });
+    }
+
+    // 노래: 휴대폰에서 고른 노래 파일 → 드라이브 희희락락/음악 → 노트북 작업기가 받아 감
+    if (body.action === "music_upload") {
+      const mime = String(body.mime || "");
+      if (!/^audio\//.test(mime)) return json({ error: "노래 파일(mp3·m4a 등)만 올릴 수 있어요" }, 400);
+      const size = Number(body.size) || 0;
+      if (size > 60 * 1024 * 1024) return json({ error: "60MB보다 큰 파일은 올릴 수 없어요" }, 400);
+      const res = await gapi("/upload/drive/v3/files?uploadType=resumable&fields=id", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": mime,
+          ...(size > 0 ? { "X-Upload-Content-Length": String(size) } : {}),
+          ...(origin && ORIGINS.includes(origin) ? { Origin: origin } : {}),
+        },
+        body: JSON.stringify({ name: clean(String(body.name || "노래")).slice(0, 120), parents: [await musicFolder()] }),
+      });
+      const uploadUrl = res.headers.get("location");
+      if (!uploadUrl) return json({ error: "업로드 주소를 받지 못했어요" }, 502);
+      return json({ upload_url: uploadUrl });
+    }
+    if (body.action === "music_list") {
+      const folder = await musicFolder();
+      const q = encodeURIComponent(`'${folder}' in parents and trashed = false`);
+      const res = await gapi(`/drive/v3/files?q=${q}&fields=files(id,name,size,mimeType,createdTime)&orderBy=createdTime%20desc&pageSize=200`);
+      return json({ files: (await res.json()).files || [] });
     }
 
     // 가계부 시트: 앱이 직접 만든 시트라 drive.file 권한으로 읽고 쓸 수 있다 (희희락락 폴더 안)

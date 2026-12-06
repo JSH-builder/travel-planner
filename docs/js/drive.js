@@ -5,7 +5,7 @@
  * - 보기: 앱 안 주소 __drive/파일ID 를 서비스 워커가 받아 드라이브에서 가져온다 (토큰은 서비스 워커에 넘겨 둠)
  * - DB에는 경로 대신 'gd:파일ID'만 저장
  */
-import { accessToken } from "./auth.js?v=2612061432";
+import { accessToken } from "./auth.js?v=2612061509";
 
 const cfg = () => window.TRAVEL_CONFIG || {};
 export const isDrivePath = (p) => String(p || "").startsWith("gd:");
@@ -75,6 +75,24 @@ export async function uploadToDrive(tripId, title, file, onProgress) {
   const id = JSON.parse(res || "{}").id;
   if (!id) throw new Error("드라이브 파일 ID를 받지 못했어요");
   return { path: `gd:${id}`, kind: mime.startsWith("video/") ? "video" : "photo", mime };
+}
+
+/** 노래 파일 올리기 → 드라이브 희희락락/음악 (노트북 작업기가 1분쯤 뒤 받아 감) */
+const AUDIO_MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", flac: "audio/flac", ogg: "audio/ogg" };
+export async function uploadSong(file, onProgress) {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  const mime = file.type?.startsWith("audio/") ? file.type : AUDIO_MIME[ext];
+  if (!mime) throw new Error("mp3·m4a 같은 노래 파일만 올릴 수 있어요");
+  const { upload_url } = await fn({ action: "music_upload", name: file.name, mime, size: file.size });
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", upload_url);
+    xhr.setRequestHeader("Content-Type", mime);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(`드라이브 업로드 실패 (${xhr.status})`)));
+    xhr.onerror = () => reject(new Error("네트워크 오류로 올리지 못했어요"));
+    xhr.send(file);
+  });
 }
 
 export async function deleteDriveFiles(paths) {

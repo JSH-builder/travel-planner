@@ -1,14 +1,14 @@
 /* 여행 화면 공용: 데이터 도우미·사진·저장·시트 닫기 */
-import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061432";
-import { icon } from "./icons.js?v=2612061432";
-import { isMaking, renderRecord } from "./record.js?v=2612061432";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061432";
+import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612061509";
+import { icon } from "./icons.js?v=2612061509";
+import { isMaking, renderRecord } from "./record.js?v=2612061509";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612061509";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612061432";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061432";
-import { T, apply, header, reload, render } from "./trip.js?v=2612061432";
+} from "./util.js?v=2612061509";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612061509";
+import { T, apply, header, reload, render } from "./trip.js?v=2612061509";
 
 // ---------- 데이터 도우미 ----------
 export const trip = () => T.data.trip;
@@ -177,27 +177,83 @@ export function memoryVideoCard() {
     <span class="grow"><b>추억 영상 만들기</b><small>${n ? `사진·영상 ${n}개에서 잘 나온 장면을 골라 음악·자막까지` : "사진·영상을 올리면 만들 수 있어요"}</small></span>${icon("next", 18)}</button>`;
 }
 
-/** 추억 영상 만들기: 노래 고르기 (노트북 노래 폴더에 넣어 둔 것) → 작업기에 요청 */
+/** 추억 영상 만들기: 노래 고르기 (무료 음악 + 앱에서 올린 내 노래) → 작업기에 요청 */
 export async function openVideoSheet() {
   const n = T.data.media.filter((m) => (m.caption || "") !== "🎬 추억 영상").length;
   if (!n) return toast("사진·영상을 먼저 올려 주세요");
   const s = openSheet(`<div class="loading sheet-loading"><div class="spinner"></div></div>`);
-  let songs = [];
-  try {
-    songs = (await rpc("video_songs")) || [];
-  } catch {}
-  const label = (f) => f.replace(/\.[^.]+$/, "");
+  const load = async () => {
+    try {
+      return (await rpc("video_songs")) || [];
+    } catch {
+      return [];
+    }
+  };
+  let songs = await load();
+  let picked = songs[0] || "none";
+  let waiting = []; // 올렸지만 아직 노트북에 안 온 노래 이름
+  const info = (f) => {
+    const m = f.match(/^\[무료·(.+?)\]\s*(.+)\.[^.]+$/);
+    return m ? { name: m[2], sub: `무료 음악 · ${m[1]} · 박자에 맞춰 편집` } : { name: f.replace(/\.[^.]+$/, ""), sub: "내 노래 · 박자에 맞춰 편집" };
+  };
+  const list = () => `${waiting.map((w) => `<div class="song wait"><span>${icon("refresh", 18)}<b>${esc(w)}</b><small>노트북으로 옮기는 중 · 1분쯤 걸려요</small></span></div>`).join("")}
+    ${songs.map((f) => `<label class="song"><input type="radio" name="song" value="${esc(f)}" ${f === picked ? "checked" : ""}>
+      <span>${icon("music", 18)}<b>${esc(info(f).name)}</b><small>${esc(info(f).sub)}</small></span></label>`).join("")}
+    <label class="song"><input type="radio" name="song" value="none" ${picked === "none" ? "checked" : ""}>
+      <span>${icon("sparkles", 18)}<b>잔잔한 피아노</b><small>노래 없이 · 직접 만든 음악</small></span></label>`;
   s.el.innerHTML = `<p class="eyebrow">MEMORY FILM</p><h2 class="sheet-title">추억 영상 만들기</h2>
     <p class="muted">사진·영상 ${n}개에서 잘 나온 장면을 골라요. 노래를 고르면 <b>박자에 맞춰</b> 컷이 바뀌어요.</p>
-    <div class="song-list">${songs.map((f, k) => `<label class="song"><input type="radio" name="song" value="${esc(f)}" ${k === 0 ? "checked" : ""}>
-        <span>${icon("music", 18)}<b>${esc(label(f))}</b><small>박자에 맞춰 편집</small></span></label>`).join("")}
-      <label class="song"><input type="radio" name="song" value="none" ${songs.length ? "" : "checked"}>
-        <span>${icon("sparkles", 18)}<b>잔잔한 피아노</b><small>노래 없이 · 저작권 걱정 없는 음악</small></span></label></div>
-    ${songs.length ? "" : `<p class="hint">노트북의 <b>C:\\tn-video\\music</b> 폴더에 노래 파일(mp3 등)을 넣으면 여기서 고를 수 있어요. 1분쯤 뒤에 보여요.</p>`}
-    <p class="hint">노트북 작업기가 켜져 있어야 하고, 몇 분 걸려요. 개인용으로만 쓰세요 (노래가 들어간 영상은 SNS에 올리면 막힐 수 있어요).</p>
+    <div class="song-list" data-songs>${list()}</div>
+    <label class="btn btn-line btn-block" data-add-song>${icon("plus", 16)} <span data-l>내 노래 추가 (mp3·m4a)</span>
+      <input type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" hidden></label>
+    <p class="hint">휴대폰에 있는 노래 파일을 올리면 노트북이 받아서 목록에 넣어요. 무료 음악은 영상 끝에 출처가 작게 들어가요.</p>
+    <p class="hint">노트북 작업기가 켜져 있어야 하고, 몇 분 걸려요. 내 노래가 들어간 영상은 개인용으로만 간직하세요 (SNS에 올리면 막힐 수 있어요).</p>
     <div class="sheet-cta"><button class="btn btn-ink btn-block" data-make>${icon("film", 18)} 만들기</button></div>`;
+  const box = s.el.querySelector("[data-songs]");
+  const redraw = () => (box.innerHTML = list());
+  box.addEventListener("change", (e) => e.target.name === "song" && (picked = e.target.value));
+  let timer = null;
+  const poll = () => {
+    clearTimeout(timer);
+    let tries = 0;
+    const tick = async () => {
+      if (!s.el.isConnected || !waiting.length || ++tries > 20) return;
+      const now = await load();
+      if (now.join("|") !== songs.join("|")) {
+        const fresh = now.filter((f) => !songs.includes(f));
+        songs = now;
+        waiting = waiting.slice(fresh.length);
+        if (fresh[0]) picked = fresh[0];
+        redraw();
+      }
+      if (waiting.length) timer = setTimeout(tick, 15000);
+    };
+    timer = setTimeout(tick, 15000);
+  };
+  const input = s.el.querySelector("[data-add-song] input");
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    const btn = s.el.querySelector("[data-add-song]");
+    try {
+      const { uploadSong } = await import("./drive.js?v=2612061509");
+      btn.classList.add("busy");
+      await uploadSong(file, (p) => (btn.querySelector("[data-l]").textContent = `올리는 중 ${Math.round(p * 100)}%`));
+      waiting.push(file.name.replace(/\.[^.]+$/, ""));
+      redraw();
+      poll();
+      toast("올렸어요. 1분쯤 뒤 목록에 나타나요");
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      btn.classList.remove("busy");
+      btn.querySelector("[data-l]").textContent = "내 노래 추가 (mp3·m4a)";
+    }
+  });
   s.el.querySelector("[data-make]").addEventListener("click", async () => {
     const music = s.el.querySelector("input[name=song]:checked")?.value || "none";
+    clearTimeout(timer);
     s.close(true);
     await act(() => rpc("request_job", { p_trip: T.id, p_type: "video", p_params: { music } }), "영상 만들기를 시작했어요");
   });

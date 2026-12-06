@@ -218,7 +218,7 @@ def seg_video(src, start, dur, ovl, W, H, out, pad_to=None):
     run(cmd)
 
 
-def ending_image(cover, W, H, out, title, date_line, rating, places, names):
+def ending_image(cover, W, H, out, title, date_line, rating, places, names, credit=""):
     """오늘의 한 장 + 하트 + 함께 간 곳"""
     base = ImageOps.exif_transpose(Image.open(cover)).convert("RGB") if cover else Image.new("RGB", (W, H), (40, 30, 30))
     CW, CH = int(W * 1.06), int(H * 1.06)
@@ -258,6 +258,13 @@ def ending_image(cover, W, H, out, title, date_line, rating, places, names):
             ty += int(44 * u)
     if names:
         d.text((tx, ty + int(20 * u)), names, font=fd, fill=(255, 255, 255, 200))
+    if credit:  # 무료 음악(CC BY) 출처 표시
+        fc = font(SANS, int(20 * u))
+        cw = d.textlength(credit, font=fc)
+        while cw > W * 0.9 and getattr(fc, "size", 0) > 10:
+            fc = font(SANS, fc.size - 1)
+            cw = d.textlength(credit, font=fc)
+        d.text(((CW - cw) / 2, CH - (CH - H) / 2 - int(44 * u)), credit, font=fc, fill=(255, 255, 255, 170))
     bg.save(out, quality=92)
 
 
@@ -487,7 +494,8 @@ def main(plan_path, out_path):
             cover = plan.get("cover_file") or max((x for x in kept if x["kind"] == "photo"), key=lambda x: x["score"], default={}).get("file")
             places = [items[i]["name"] for i in dict.fromkeys(x.get("item") for x in chosen) if i in items]
             img = work / "ending.jpg"
-            ending_image(cover, W, H, img, plan.get("title") or title, date_line, int(plan.get("rating") or 0), places, names)
+            ending_image(cover, W, H, img, plan.get("title") or title, date_line, int(plan.get("rating") or 0), places, names,
+                         plan.get("music_credit") or "")
             overlay_png(W, H, ov)
             seg_photo(img, ov, dur, W, H, out)
         elif m["kind"] == "photo":

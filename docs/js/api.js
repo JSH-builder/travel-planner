@@ -1,8 +1,8 @@
 /* Supabase 연결: RPC 호출, 사진·영상 업로드 */
-import * as off from "./offline.js?v=2612061432";
-import { store } from "./util.js?v=2612061432";
-import { accessToken, refresh, signedIn } from "./auth.js?v=2612061432";
-import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612061432";
+import * as off from "./offline.js?v=2612061509";
+import { store } from "./util.js?v=2612061509";
+import { accessToken, refresh, signedIn } from "./auth.js?v=2612061509";
+import { deleteDriveFiles, driveUrl, isDrivePath, uploadToDrive } from "./drive.js?v=2612061509";
 
 export const CFG = window.TRAVEL_CONFIG || {};
 export const MAX_VIDEO_MB = 50; // Supabase 저장소 한도 (사진·영상은 이제 구글 드라이브라 바우처 등에만 해당)

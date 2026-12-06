@@ -92,6 +92,72 @@ def songs() -> list[str]:
     return [f.name for f in sorted(files, key=lambda f: -f.stat().st_mtime)]
 
 
+MIME_EXT = {"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac",
+            "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/ogg": ".ogg"}
+SYNC_FILE = MUSIC_DIR / ".drive_synced.json"  # 드라이브 파일 id → 받아 둔 파일 이름
+_synced = [0.0]
+
+
+def credits() -> dict:
+    """무료 음악(CC BY)의 출처 표시 문구 (파일 이름 → 문구)"""
+    try:
+        return json.loads((MUSIC_DIR / "credits.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _safe_name(name: str, mime: str, taken: set) -> str:
+    stem, ext = os.path.splitext(name)
+    if ext.lower() not in AUDIO_EXT:
+        stem, ext = name, MIME_EXT.get(mime, ".mp3")
+    stem = "".join(" " if c in '\\/:*?"<>|' else c for c in stem).strip()[:80] or "노래"
+    out, k = f"{stem}{ext.lower()}", 2
+    while out.lower() in taken:
+        out, k = f"{stem} ({k}){ext.lower()}", k + 1
+    return out
+
+
+def sync_music(cloud: Cloud) -> None:
+    """앱에서 올린 노래(드라이브 희희락락/음악)를 노래 폴더로 받아 오기. 드라이브에서 지운 노래는 여기서도 지움 (1분마다)"""
+    if time.monotonic() - _synced[0] < 60:
+        return
+    _synced[0] = time.monotonic()
+    try:
+        files = _drive(cloud, action="music_list").get("files") or []
+    except Exception:
+        return
+    try:
+        done = json.loads(SYNC_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        done = {}
+    ids = {f["id"] for f in files}
+    changed = False
+    for fid in [k for k in done if k not in ids]:
+        (MUSIC_DIR / done.pop(fid)).unlink(missing_ok=True)
+        changed = True
+    new = [f for f in files if f["id"] not in done and (f.get("mimeType") or "").startswith("audio/")]
+    if new:
+        MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            token = _drive(cloud, action="token")["access_token"]
+        except Exception:
+            return
+        for f in reversed(new):  # 먼저 올린 것부터 받아서, 마지막에 올린 노래가 목록 맨 위
+            name = _safe_name(f["name"], f.get("mimeType") or "", {p.name.lower() for p in MUSIC_DIR.iterdir()})
+            tmp = MUSIC_DIR / f".{f['id']}.part"
+            try:
+                _download(cloud, f"gd:{f['id']}", tmp, token)
+                tmp.replace(MUSIC_DIR / name)
+            except Exception:
+                tmp.unlink(missing_ok=True)
+                continue
+            done[f["id"]] = name
+            changed = True
+    if changed:
+        SYNC_FILE.write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")
+        _published[1] = 0.0  # 목록 바로 다시 알림
+
+
 _published = [None, 0.0]
 
 
@@ -175,6 +241,9 @@ def make(cloud: Cloud, trip_id: str, data: dict, on_progress, should_cancel, upl
         local = work / f"song{song.suffix.lower()}"  # 한글 파일 이름도 문제없게 영문 이름으로 복사
         shutil.copy(song, local)
         plan["music"] = str(local)
+        credit = credits().get(song.name)
+        if credit:
+            plan["music_credit"] = f"♪ {credit}"
         on_progress(f"🎵 {song.stem}에 맞춰 편집해요")
     plan_path = work / "plan.json"
     plan_path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")

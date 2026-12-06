@@ -9,3 +9,8 @@
 - 참고 영상 분석본: `C:\tn-video\ref` (저장소에 올리지 않음)
 
 스타일 기준: [STYLE_GUIDE.md](STYLE_GUIDE.md)
+
+## 노래 (C:\tn-video\music)
+- **무료 음악**: `[무료·설렘|신남|잔잔] 제목.mp3` — Kevin MacLeod (incompetech.com), CC BY 4.0. 출처 문구는 `credits.json`에 있고, 그 노래로 만든 영상은 엔딩 카드 아래에 출처가 작게 들어간다.
+- **내 노래**: 앱 '추억 영상 만들기 → 내 노래 추가'로 올리면 드라이브 `희희락락/음악`에 저장 → 작업기가 1분마다 받아 옴 (`.drive_synced.json`). 드라이브에서 지우면 여기서도 지워진다.
+- 노래 파일 자체는 저장소에 올리지 않는다.
