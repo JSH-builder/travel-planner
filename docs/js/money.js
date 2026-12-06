@@ -1,8 +1,8 @@
 /* 우리 통장: 희희락락 가계부 시트(구글 시트)와 연동 — 자산 현황 · 통장별 내역 · 추가/수정/삭제는 시트에 바로 */
-import { icon } from "./icons.js?v=2612070303";
-import { askYes, closeSheet, openSheet, sheetIsOpen } from "./ui.js?v=2612070303";
-import { $, esc, store, toast, todayISO, won } from "./util.js?v=2612070303";
-import { driveFn } from "./drive.js?v=2612070303";
+import { icon } from "./icons.js?v=2612070304";
+import { askYes, closeSheet, openSheet, sheetIsOpen } from "./ui.js?v=2612070304";
+import { $, esc, store, toast, todayISO, won } from "./util.js?v=2612070304";
+import { driveFn } from "./drive.js?v=2612070304";
 
 const $app = document.getElementById("app");
 let L = null; // 시트 내용 {url, cats, tabs:[{title, account, balance, rows}]}
@@ -72,6 +72,29 @@ function draw() {
   inMonth.filter((r) => r.amount < 0).forEach((r) => (byCat[r.cat || "기타"] = (byCat[r.cat || "기타"] || 0) - r.amount));
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   const total = tabs.reduce((a, x) => a + x.balance, 0);
+  // 달마다 나간 돈 (최근 6달) + 지난달과 비교
+  const spentIn = (ym) => -data.filter((r) => r.ym === ym && r.amount < 0).reduce((a, r) => a + r.amount, 0);
+  const trend = [...months].reverse().slice(-6).map((m) => ({ m, v: spentIn(m) }));
+  const k = months.indexOf(month);
+  const prev = k >= 0 && k + 1 < months.length ? months[k + 1] : "";
+  const prevCat = {};
+  if (prev) data.filter((r) => r.ym === prev && r.amount < 0).forEach((r) => (prevCat[r.cat || "기타"] = (prevCat[r.cat || "기타"] || 0) - r.amount));
+  const man = (n) => (Math.abs(n) >= 10000 ? `${(Math.abs(n) / 10000).toFixed(Math.abs(n) >= 100000 ? 0 : 1).replace(/\.0$/, "")}만` : `${won(Math.abs(n))}`);
+  const diff = (now, before) => (before == null ? "" : now === before ? "지난달과 같아요" : `지난달보다 ${man(now - before)}원 ${now > before ? "▲ 더" : "▼ 덜"} 썼어요`);
+  const catDiff = (c, v) => {
+    if (!prev) return "";
+    const d = v - (prevCat[c] || 0);
+    return d ? `<small class="cat-diff">${d > 0 ? "▲" : "▼"} ${man(d)}</small>` : `<small class="cat-diff">–</small>`;
+  };
+  const top = Math.max(1, ...trend.map((x) => x.v));
+  const chart = trend.some((x) => x.v) ? `<div class="spend-trend" role="img" aria-label="최근 ${trend.length}달 나간 돈">
+      <p class="eyebrow">달마다 나간 돈</p>
+      <div class="st-bars">${trend.map((x) => `<button class="st-col ${x.m === month ? "on" : ""}" data-m="month" data-v="${esc(x.m)}" title="${esc(x.m)} · ${won(x.v)}원">
+        <span class="st-val">${x.m === month ? `${man(x.v)}` : ""}</span>
+        <span class="st-bar" style="height:${Math.max(2, (x.v / top) * 100)}%"></span>
+        <span class="st-lbl">${esc(x.m.replace(/^\d{2}년/, ""))}</span></button>`).join("")}</div>
+      <p class="st-note">${esc(diff(-spend, prev ? spentIn(prev) : null)) || "&nbsp;"}</p>
+    </div>` : "";
 
   $app.innerHTML = `<div class="page money-page">
     <header class="page-head"><a class="icon-btn" href="#/" aria-label="처음 화면">${icon("back", 24)}</a>
@@ -87,7 +110,9 @@ function draw() {
       <div class="money-hd"><h2>${esc(shortName(t))}</h2><small class="muted">${esc(plan(t))}</small></div>
       <div class="chip-scroll month-chips">${months.map((m) => `<button class="chip-btn sm ${m === month ? "on" : ""}" data-m="month" data-v="${esc(m)}">${esc(m.replace(/^\d{2}년/, ""))}</button>`).join("")}</div>
       <div class="inout"><div><small>들어온 돈</small><b class="plus">${signed(income)}</b></div><div><small>나간 돈</small><b class="minus">${signed(spend)}</b></div></div>
-      ${cats.length ? `<div class="cat-bars">${cats.map(([c, v]) => `<div class="cat-bar"><span>${esc(c)}</span><span class="bar"><span style="width:${(v / -spend) * 100}%"></span></span><b>${won(v)}</b></div>`).join("")}</div>` : ""}
+      ${chart}
+      ${cats.length ? `<div class="cat-bars">${cats.map(([c, v]) => `<div class="cat-bar"><span>${esc(c)}</span><span class="bar"><span style="width:${(v / -spend) * 100}%"></span></span><b>${won(v)}${catDiff(c, v)}</b></div>`).join("")}
+        ${prev ? `<p class="hint">▲▼ = ${esc(prev.replace(/^\d{2}년/, ""))}보다 더/덜 쓴 돈</p>` : ""}</div>` : ""}
       <ul class="list ledger-list">${inMonth.map((r) => `<li data-m="edit" data-row="${r.row}">
         <span class="ledger-day">${esc(r.day)}</span>
         <span class="grow"><b>${esc(r.sub || r.cat)}</b><small>${esc([r.cat, r.memo].filter(Boolean).join(" · "))}</small></span>
