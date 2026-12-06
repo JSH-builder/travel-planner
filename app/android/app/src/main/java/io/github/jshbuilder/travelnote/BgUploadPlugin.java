@@ -297,14 +297,26 @@ public class BgUploadPlugin extends Plugin {
                         : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 item = cr.insert(coll, v);
                 if (item == null) throw new Exception("갤러리에 자리를 만들지 못했어요");
+                long total = con.getContentLengthLong(), done = 0, shown = -1;
                 try (InputStream in = con.getInputStream(); OutputStream out = cr.openOutputStream(item)) {
                     byte[] buf = new byte[1 << 16];
                     int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        done += n;
+                        long pct = total > 0 ? done * 100 / total : -1;
+                        if (pct != shown && (pct >= 0 || done - shown * 1048576L > 1048576L)) {
+                            shown = pct >= 0 ? pct : done / 1048576L;
+                            JSObject ev = new JSObject();
+                            ev.put("done", done);
+                            ev.put("total", total);
+                            notifyListeners("saveProgress", ev);
+                        }
+                    }
                 }
-                ContentValues done = new ContentValues();
-                done.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                cr.update(item, done, null, null);
+                ContentValues fin = new ContentValues();
+                fin.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(item, fin, null, null);
                 JSObject ret = new JSObject();
                 ret.put("video", video);
                 call.resolve(ret);

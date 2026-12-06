@@ -2,10 +2,10 @@
  * - 갤럭시 앱: 안드로이드가 직접 받아 갤러리 '희희락락' 앨범에 저장 (큰 영상도 OK)
  * - 아이폰·웹: 파일을 받아 공유 창을 열어 줌 → '비디오 저장' / '이미지 저장' (안 되면 내려받기)
  */
-import { bg } from "./native.js?v=2612061750";
-import { driveFn } from "./drive.js?v=2612061750";
-import { askYes } from "./ui.js?v=2612061750";
-import { toast } from "./util.js?v=2612061750";
+import { bg } from "./native.js?v=2612061757";
+import { driveFn } from "./drive.js?v=2612061757";
+import { askYes } from "./ui.js?v=2612061757";
+import { toast } from "./util.js?v=2612061757";
 
 const EXT = { "video/mp4": "mp4", "video/quicktime": "mov", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
 const driveIdOf = (src) => decodeURIComponent((String(src).match(/__drive\/([^/?#]+)/) || [])[1] || "");
@@ -19,6 +19,16 @@ function notice(msg) {
   w.querySelector("p").innerText = msg;
   w.addEventListener("click", (e) => (e.target === w || e.target.closest("button")) && w.remove());
   document.body.appendChild(w);
+}
+
+/** 저장하는 동안 화면에 계속 보이는 진행 표시 */
+function progress(title) {
+  const w = document.createElement("div");
+  w.className = "ask-wrap open";
+  w.innerHTML = `<div class="ask" role="status"><p><span class="mini-spin"></span> <b></b><br><small>받는 중… <span data-p>시작</span></small></p></div>`;
+  w.querySelector("b").textContent = title;
+  document.body.appendChild(w);
+  return { set: (t) => (w.querySelector("[data-p]").textContent = t), close: () => w.remove() };
 }
 
 export async function saveMedia(src, kind = "photo", base = "") {
@@ -47,7 +57,18 @@ async function save(src, kind, base) {
         url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`;
         auth = `Bearer ${access_token}`;
       }
-      const r = await plug.saveUrl({ url, auth, name: `${name}.${kind === "video" ? "mp4" : "jpg"}`, mime: mime0 });
+      const bar = progress(kind === "video" ? "영상을 휴대폰에 저장하는 중" : "사진을 휴대폰에 저장하는 중");
+      let sub = null;
+      try {
+        sub = await plug.addListener("saveProgress", (e) => bar.set(e.total > 0 ? `${Math.floor((e.done / e.total) * 100)}%` : `${Math.round(e.done / 1048576)}MB`));
+      } catch {}
+      let r;
+      try {
+        r = await plug.saveUrl({ url, auth, name: `${name}.${kind === "video" ? "mp4" : "jpg"}`, mime: mime0 });
+      } finally {
+        bar.close();
+        sub?.remove?.();
+      }
       notice(`저장했어요!
 갤러리 → 앨범 → '희희락락'에 있어요${r?.video ? " (동영상)" : ""}`);
     } catch (e) {
