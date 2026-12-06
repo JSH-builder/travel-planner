@@ -2,35 +2,58 @@
  * - 갤럭시 앱: 안드로이드가 직접 받아 갤러리 '희희락락' 앨범에 저장 (큰 영상도 OK)
  * - 아이폰·웹: 파일을 받아 공유 창을 열어 줌 → '비디오 저장' / '이미지 저장' (안 되면 내려받기)
  */
-import { bg } from "./native.js?v=2612061748";
-import { driveFn } from "./drive.js?v=2612061748";
-import { askYes } from "./ui.js?v=2612061748";
-import { toast } from "./util.js?v=2612061748";
+import { bg } from "./native.js?v=2612061750";
+import { driveFn } from "./drive.js?v=2612061750";
+import { askYes } from "./ui.js?v=2612061750";
+import { toast } from "./util.js?v=2612061750";
 
 const EXT = { "video/mp4": "mp4", "video/quicktime": "mov", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
 const driveIdOf = (src) => decodeURIComponent((String(src).match(/__drive\/([^/?#]+)/) || [])[1] || "");
 
+let busy = false;
+/** 결과는 눌러서 닫는 창으로 (짧게 떴다 사라지는 안내는 놓치기 쉬움) */
+function notice(msg) {
+  const w = document.createElement("div");
+  w.className = "ask-wrap open";
+  w.innerHTML = `<div class="ask" role="alertdialog"><p></p><div class="ask-btns"><button class="btn btn-ink" type="button">확인</button></div></div>`;
+  w.querySelector("p").innerText = msg;
+  w.addEventListener("click", (e) => (e.target === w || e.target.closest("button")) && w.remove());
+  document.body.appendChild(w);
+}
+
 export async function saveMedia(src, kind = "photo", base = "") {
+  if (busy) return toast("저장하는 중이에요. 잠시만요");
+  busy = true;
+  try {
+    await save(src, kind, base);
+  } finally {
+    busy = false;
+  }
+}
+
+async function save(src, kind, base) {
   const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   const name = `${(base || "희희락락").replace(/[\\/:*?"<>|]/g, " ").slice(0, 60)}_${stamp}_${Math.random().toString(36).slice(2, 6)}`;
   const mime0 = kind === "video" ? "video/mp4" : "image/jpeg";
   const plug = bg();
   if (plug?.saveUrl) {
-    toast("휴대폰에 저장하는 중…");
+    toast(kind === "video" ? "휴대폰에 저장하는 중… 영상은 1분쯤 걸려요" : "휴대폰에 저장하는 중…");
     const id = driveIdOf(src);
     let url = new URL(src, location.href).href;
     let auth = null;
-    if (id) {
-      const { access_token } = await driveFn({ action: "token" });
-      url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`;
-      auth = `Bearer ${access_token}`;
-    }
     try {
+      if (id) {
+        const { access_token } = await driveFn({ action: "token" });
+        url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`;
+        auth = `Bearer ${access_token}`;
+      }
       const r = await plug.saveUrl({ url, auth, name: `${name}.${kind === "video" ? "mp4" : "jpg"}`, mime: mime0 });
-      toast(`갤러리 '희희락락' 앨범에 저장했어요${r?.video ? " (동영상)" : ""}`);
+      notice(`저장했어요!
+갤러리 → 앨범 → '희희락락'에 있어요${r?.video ? " (동영상)" : ""}`);
     } catch (e) {
       const old = e?.code === "UNIMPLEMENTED" || /not implemented/i.test(e?.message || "");
-      toast(old ? "휴대폰 저장은 새 앱(희희락락.apk)을 설치해야 돼요" : e.message || "저장하지 못했어요");
+      notice(old ? "휴대폰 저장은 새 앱(희희락락.apk)을 설치해야 돼요" : `저장하지 못했어요
+(${e?.message || e})`);
     }
     return;
   }
@@ -69,5 +92,5 @@ export async function saveMedia(src, kind = "photo", base = "") {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  toast("내려받기 폴더에 저장했어요");
+  notice("내려받기(Download) 폴더에 저장했어요");
 }
