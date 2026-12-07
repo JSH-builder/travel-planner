@@ -24,7 +24,7 @@ language plpgsql security definer set search_path = public as $$
 declare best int; prev_top int; prev_by text;
 begin
   perform _require_owner(null);
-  if p_game not in ('rhythm') or p_diff not in ('easy', 'normal', 'hard') then raise exception '잘못된 게임'; end if;
+  if p_game not in ('rhythm', 'merge', 'match3') or p_diff not in ('easy', 'normal', 'hard') then raise exception '잘못된 게임'; end if;
   if p_score < 0 or p_score > 10000000 then raise exception '잘못된 점수'; end if;
   select score, player into prev_top, prev_by from game_scores
     where game = p_game and song = left(p_song, 200) and diff = p_diff order by score desc, at limit 1;

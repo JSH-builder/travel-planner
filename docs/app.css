@@ -1360,3 +1360,22 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .game-tabs a.on { background: var(--ink); color: var(--paper); }
 .game-tabs .soon { font-size: 12px; color: var(--ink-3, var(--ink-2)); padding: 0 6px; white-space: nowrap; }
 .game-tool { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.game-hero { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 20px 6px 10px; }
+.game-hero h2 { margin: 0; }
+.gh-emoji { font-size: 56px; line-height: 1; }
+.game-recent li { display: flex; padding: 10px 2px; font-variant-numeric: tabular-nums; }
+/* 과일 퐁당 · 과자 팡팡 */
+.gm-merge, .gm-match3 { display: flex; flex-direction: column; align-items: center; }
+.gm-merge { background: linear-gradient(#ffe9d6, #ffd2bd); color: #3b2a20; }
+.gm-merge .rg-x { color: #3b2a20; }
+.mg-top { display: flex; gap: 28px; align-items: flex-end; justify-content: center; padding: calc(16px + var(--safe-t, 0px)) 56px 8px; min-height: 64px; }
+.mg-top > div { display: grid; justify-items: center; }
+.mg-top small { font-size: 11px; opacity: .7; }
+.mg-top b { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.mg-next span { font-size: 28px; line-height: 1.1; }
+.mg-canvas { display: block; border-radius: 0 0 18px 18px; box-shadow: 0 6px 24px rgba(0,0,0,.15); touch-action: none; }
+.gm-merge .mg-canvas { border: 3px solid #e9b48f; border-top: 0; }
+.mg-ladder { display: flex; gap: 2px; margin-top: 10px; font-size: 18px; opacity: .85; }
+.m3-canvas { border-radius: 18px; background: rgba(255,255,255,.04); }
+.m3-time.hurry b { color: #ff6b4a; }
+.m3-tip { margin: 12px 0 0; font-size: 13px; opacity: .75; }

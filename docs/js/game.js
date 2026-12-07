@@ -3,12 +3,12 @@
  * - 둘이 한 폰: 왼쪽 반은 나, 오른쪽 반은 상대. 노트가 4개씩 번갈아 내려와요
  * - 박자 맞추기: 폰·이어폰마다 소리가 늦게 나오는 만큼을 재서 보정 (localStorage)
  */
-import { fileUrl, rpc } from "./api.js?v=2612072215";
-import { icon } from "./icons.js?v=2612072215";
-import { askName } from "./ui.js?v=2612072215";
-import { esc, store, toast } from "./util.js?v=2612072215";
-import { avatar, usInfo } from "./life.js?v=2612072215";
-import { driveFn } from "./drive.js?v=2612072215";
+import { fileUrl, rpc } from "./api.js?v=2612072225";
+import { icon } from "./icons.js?v=2612072225";
+import { askName } from "./ui.js?v=2612072225";
+import { esc, store, toast } from "./util.js?v=2612072225";
+import { avatar, usInfo } from "./life.js?v=2612072225";
+import { driveFn } from "./drive.js?v=2612072225";
 
 const $app = document.getElementById("app");
 const DIFF = { easy: "쉬움", normal: "보통", hard: "어려움" };
@@ -31,18 +31,33 @@ const ac = () => {
 };
 
 /** 게임 목록: 새 게임은 여기에 한 줄 추가 → 위쪽 탭에 나옴 */
-const GAMES = [{ id: "rhythm", name: "리듬 탭", icon: "music" }];
+const GAMES = [
+  { id: "rhythm", name: "리듬 탭", emoji: "🎵" },
+  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612072225"),
+    how: "과일을 떨어뜨려 같은 과일끼리 부딪히면 한 단계 큰 과일이 돼요. 블루베리 → … → 수박! 과일이 위쪽 빨간 선을 넘어 2초 넘게 있으면 끝." },
+  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612072225"),
+    how: "옆 과자와 자리를 바꿔 같은 과자 3개 이상을 줄 세우면 팡! 60초 동안 최대한 많이. 4개를 맞추면 줄 전체를 지우는 과자가 생기고 1초 보너스." },
+];
 let tab = "rhythm";
+const game = () => GAMES.find((x) => x.id === tab);
 const tabs = () => `<nav class="game-tabs" aria-label="게임">${GAMES.map((x) =>
-  `<a class="${x.id === tab ? "on" : ""}" href="#/game/${x.id}">${icon(x.icon, 16)} ${esc(x.name)}</a>`).join("")}
-  <span class="soon">더 만들 예정</span></nav>`;
+  `<a class="${x.id === tab ? "on" : ""}" href="#/game/${x.id}"><span aria-hidden="true">${x.emoji}</span> ${esc(x.name)}</a>`).join("")}</nav>`;
+const head = () => `<header class="page-head"><a class="icon-btn" href="#/" aria-label="처음 화면">${icon("back", 24)}</a>
+      <div class="grow"><p class="eyebrow">COUPLE GAME</p><h1 class="display sm">커플 게임</h1></div></header>
+    ${tabs()}`;
+const vsCard = (a, b) => `<div class="vs-card">
+      <div>${avatar(me)}<b>${esc(me)}</b><span>${a}</span></div>
+      <span class="vs">VS</span>
+      <div>${avatar(partner())}<b>${esc(partner())}</b><span>${b}</span></div>
+    </div>
+    <p class="hint center">이번 주 ${esc(me)} ${board.week?.[me] || 0}판 · ${esc(partner())} ${board.week?.[partner()] || 0}판</p>`;
 
 export async function gamePage(id = "rhythm") {
   tab = GAMES.some((x) => x.id === id) ? id : "rhythm";
   $app.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
   me = await askName();
   try {
-    [songs, board] = await Promise.all([rpc("game_songs"), rpc("game_board", { p_game: "rhythm" })]);
+    [songs, board] = await Promise.all([tab === "rhythm" ? rpc("game_songs") : songs, rpc("game_board", { p_game: tab })]);
   } catch (e) {
     $app.innerHTML = `<div class="page"><div class="empty"><p>${esc(e.message)}</p><a class="btn" href="#/">처음으로</a></div></div>`;
     return;
@@ -57,6 +72,7 @@ function partner() {
 const bestOf = (song, d, who) => board.best.find((b) => b.song === song && b.diff === d && b.player === who);
 
 function draw() {
+  if (tab !== "rhythm") return drawSimple();
   const you = partner();
   const wins = { me: 0, you: 0 };
   songs.forEach((s) => {
@@ -66,16 +82,9 @@ function draw() {
     else if (b > a) wins.you++;
   });
   $app.innerHTML = `<div class="page game-page">
-    <header class="page-head"><a class="icon-btn" href="#/" aria-label="처음 화면">${icon("back", 24)}</a>
-      <div class="grow"><p class="eyebrow">COUPLE GAME</p><h1 class="display sm">커플 게임</h1></div></header>
-    ${tabs()}
+    ${head()}
     <div class="game-tool"><button class="chip-btn sm" data-g="calib">${icon("clock", 14)} 박자 맞추기</button></div>
-    <div class="vs-card">
-      <div>${avatar(me)}<b>${esc(me)}</b><span>${wins.me}곡 1등</span></div>
-      <span class="vs">VS</span>
-      <div>${avatar(you)}<b>${esc(you)}</b><span>${wins.you}곡 1등</span></div>
-    </div>
-    <p class="hint center">이번 주 ${esc(me)} ${board.week?.[me] || 0}판 · ${esc(you)} ${board.week?.[you] || 0}판</p>
+    ${vsCard(`${wins.me}곡 1등`, `${wins.you}곡 1등`)}
     <div class="seg seg-fill">${Object.entries(DIFF).map(([k, l]) => `<button class="${k === diff ? "on" : ""}" data-g="diff" data-v="${k}">${l}</button>`).join("")}</div>
     <div class="seg seg-fill game-mode">${[["solo", "혼자 하기 (점수 대결)"], ["duo", "둘이 한 폰"]].map(([k, l]) =>
       `<button class="${k === mode ? "on" : ""}" data-g="mode" data-v="${k}">${l}</button>`).join("")}</div>
@@ -109,8 +118,75 @@ $app.addEventListener("click", (e) => {
     draw();
   }
   if (g === "calib") calibrate();
+  if (g === "start") startSimple();
   if (g === "play") play(songs[Number(b.dataset.k)]);
 });
+
+// ---------- 과일 퐁당 · 과자 팡팡: 최고점 대결 화면 ----------
+function drawSimple() {
+  const x = game();
+  const a = bestOf("-", "normal", me)?.score || 0;
+  const b = bestOf("-", "normal", partner())?.score || 0;
+  const mine = (board.recent || []).filter((r) => r.player === me).slice(0, 5);
+  $app.innerHTML = `<div class="page game-page">
+    ${head()}
+    ${vsCard(`최고 ${a.toLocaleString()}`, `최고 ${b.toLocaleString()}`)}
+    <div class="game-hero"><span class="gh-emoji" aria-hidden="true">${x.emoji}</span><h2>${esc(x.name)}</h2>
+      <p class="muted">${esc(x.how)}</p>
+      <button class="btn btn-ink btn-block" data-g="start">${icon("play", 18)} 시작</button>
+      <p class="hint">${a > b ? `지금은 ${esc(me)}가 ${(a - b).toLocaleString()}점 앞서요` : b > a ? `${esc(partner())}보다 ${(b - a).toLocaleString()}점 모자라요. 역전해 봐요!` : "아직 동점이에요"}</p></div>
+    ${mine.length ? `<p class="eyebrow">내 최근 기록</p><ul class="list game-recent">${mine.map((r) => `<li><span class="grow">${new Date(r.at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}</span><b>${Number(r.score).toLocaleString()}</b></li>`).join("")}</ul>` : ""}
+  </div>`;
+}
+
+async function startSimple() {
+  const x = game();
+  let mod;
+  try {
+    mod = await x.load();
+  } catch {
+    return toast("게임을 불러오지 못했어요. 인터넷을 확인해 주세요");
+  }
+  const { w, close } = overlay(`<button class="icon-btn light rg-x" data-x aria-label="그만하기">${icon("x", 24)}</button>`);
+  w.classList.add(`gm-${x.id}`);
+  let ended = false;
+  const quit = () => {
+    ended = true;
+    stop?.();
+    close();
+  };
+  w.querySelector("[data-x]").addEventListener("click", quit);
+  const stop = mod.play(w, {
+    me,
+    done: async ({ score, lines = [] }) => {
+      if (ended) return;
+      ended = true;
+      let note = "";
+      try {
+        const r = await rpc("game_add_score", { p_game: x.id, p_song: "-", p_diff: "normal", p_player: me, p_score: score });
+        note = r.beat_partner ? `${esc(r.top_by)} 기록(${Number(r.top).toLocaleString()})을 깼어요! 🎉` : r.new_best ? "내 최고 기록! ✨" : `내 최고 ${Number(r.my_best).toLocaleString()}점`;
+        board = await rpc("game_board", { p_game: x.id });
+      } catch (e) {
+        note = `점수를 올리지 못했어요 · ${esc(e.message)}`;
+      }
+      const res = document.createElement("div");
+      res.className = "rg-result";
+      res.innerHTML = `<p class="eyebrow">RESULT</p><h2>${x.emoji} ${esc(x.name)}</h2>
+        <div class="rg-res-row"><div class="rg-res-card" style="--c:${COLOR[0]}">${avatar(me)}<b>${esc(me)}</b>
+          <strong>${score.toLocaleString()}</strong>${lines.map((l) => `<small>${esc(l)}</small>`).join("")}</div></div>
+        <p class="rg-note">${note}</p>
+        <div class="btn-row"><button class="btn btn-line grow" data-r="list">목록</button><button class="btn btn-ink grow" data-r="again">${icon("refresh", 16)} 다시</button></div>`;
+      w.appendChild(res);
+      res.addEventListener("click", (e) => {
+        const r = e.target.closest("[data-r]")?.dataset.r;
+        if (!r) return;
+        close();
+        if (location.hash.startsWith("#/game")) draw();
+        if (r === "again") startSimple();
+      });
+    },
+  });
+}
 
 // ---------- 공용: 전체 화면 ----------
 function overlay(html) {
