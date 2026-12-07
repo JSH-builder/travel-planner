@@ -1412,3 +1412,11 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .st-hud small { font-size: 14px; font-weight: 700; }
 .st-tip { position: absolute; left: 0; right: 0; bottom: 16%; text-align: center; color: #5a3a24; font-weight: 700; pointer-events: none; }
 .gm-stack .rg-x { color: #fff; }
+.nl-stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; max-width: 360px; }
+.nl-stage { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border: 2px solid #262626; border-radius: 10px;
+  background: #f6f5ec; color: #262626; font: inherit; cursor: pointer; }
+.nl-stage b { font-size: 18px; font-weight: 900; }
+.nl-stage span { font-size: 10px; line-height: 1.2; word-break: keep-all; }
+.nl-stage.on { background: #262626; color: #f6f5ec; }
+.nl-stage:disabled { opacity: .45; cursor: default; }
+.nl-stage i { position: absolute; top: -8px; right: -6px; font-style: normal; font-size: 13px; }

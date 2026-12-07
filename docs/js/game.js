@@ -3,12 +3,12 @@
  * 새 게임 = GAMES에 한 줄 + game-<id>.js 의 play(w, {done, audio, offset}) + game_add_score 허용 목록
  * 박자 맞추기: 폰·이어폰마다 소리가 늦게 나오는 만큼을 재서 리듬 게임에 보정 (localStorage rhythmOffset)
  */
-import { rpc } from "./api.js?v=2612080039";
-import { icon } from "./icons.js?v=2612080039";
-import { askName } from "./ui.js?v=2612080039";
-import { esc, store, toast } from "./util.js?v=2612080039";
-import { avatar, usInfo } from "./life.js?v=2612080039";
-import { makeSound } from "./game-sound.js?v=2612080039";
+import { rpc } from "./api.js?v=2612080053";
+import { icon } from "./icons.js?v=2612080053";
+import { askName } from "./ui.js?v=2612080053";
+import { esc, store, toast } from "./util.js?v=2612080053";
+import { avatar, usInfo } from "./life.js?v=2612080053";
+import { makeSound } from "./game-sound.js?v=2612080053";
 
 const $app = document.getElementById("app");
 const COLOR = ["#ff4d2e", "#3e63dd"];
@@ -25,13 +25,13 @@ const ac = () => {
 
 /** 게임 목록: 새 게임은 여기에 한 줄 추가 → 위쪽 탭에 나옴 */
 const GAMES = [
-  { id: "nail", name: "못 박기", emoji: "🔨", rhythm: true, load: () => import("./game-nail.js?v=2612080039"),
-    how: "손이 박자에 맞춰 못을 세우면, 다음 마디에 같은 박자로 탭해서 쾅쾅! 못 사이 간격이 곧 박자 간격이에요. 연습 3번 뒤엔 리듬이 점점 바뀌어요." },
-  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612080039"),
+  { id: "nail", name: "못 박기", emoji: "🔨", rhythm: true, load: () => import("./game-nail.js?v=2612080053"),
+    how: "5단계 리듬 게임! 손이 박자에 맞춰 못을 세우면 다음 마디에 같은 박자로 쾅쾅. 단계마다 반 박·엇박·고양이 방해, 마지막은 라이터로 잔소리 쪽지 태우기. 앞 단계를 70% 이상으로 깨면 다음 단계가 열려요." },
+  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612080053"),
     how: "과일을 떨어뜨려 같은 과일끼리 부딪히면 한 단계 큰 과일이 돼요. 블루베리 → … → 수박! 과일이 위쪽 빨간 선을 넘어 2초 넘게 있으면 끝." },
-  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612080039"),
+  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612080053"),
     how: "옆 과자와 자리를 바꿔 같은 과자 3개 이상을 줄 세우면 팡! 60초 동안 최대한 많이. 4개를 맞추면 줄 전체를 지우는 과자가 생기고 1초 보너스." },
-  { id: "stack", name: "케이크 쌓기", emoji: "🎂", load: () => import("./game-stack.js?v=2612080039"),
+  { id: "stack", name: "케이크 쌓기", emoji: "🎂", load: () => import("./game-stack.js?v=2612080053"),
     how: "좌우로 오가는 케이크 층을 탭해서 아래 층 위에 얹어요. 어긋난 만큼 잘려 나가요. 딱 맞추면 ‘완벽!’, 3번 연속이면 케이크가 조금 넓어져요. 얼마나 높이 쌓을까요?" },
 ];
 let tab = GAMES[0].id;
@@ -54,7 +54,8 @@ function partner() {
   const us = usInfo() || {};
   return [us.a, us.b].find((n) => n && n !== me) || "상대";
 }
-const bestOf = (who) => board.best.find((b) => b.song === "-" && b.diff === "normal" && b.player === who)?.score || 0;
+/** 그 사람의 최고점 (못 박기처럼 단계가 여러 개면 가장 높은 단계 점수) */
+const bestOf = (who) => Math.max(0, ...board.best.filter((b) => b.diff === "normal" && b.player === who).map((b) => b.score));
 
 function draw() {
   const x = game();
@@ -127,13 +128,13 @@ async function start() {
     audio,
     sound,
     offset: offset(),
-    done: async ({ score, acc = null, combo = null, lines = [] }) => {
+    done: async ({ score, acc = null, combo = null, lines = [], song = "-", title = "" }) => {
       if (ended) return;
       ended = true;
       sound.stopBgm();
       let note = "";
       try {
-        const r = await rpc("game_add_score", { p_game: x.id, p_song: "-", p_diff: "normal", p_player: me, p_score: score, p_acc: acc, p_combo: combo });
+        const r = await rpc("game_add_score", { p_game: x.id, p_song: song, p_diff: "normal", p_player: me, p_score: score, p_acc: acc, p_combo: combo });
         note = r.beat_partner ? `${esc(r.top_by)} 기록(${Number(r.top).toLocaleString()})을 깼어요! 🎉` : r.new_best ? "내 최고 기록! ✨" : `내 최고 ${Number(r.my_best).toLocaleString()}점`;
         board = await rpc("game_board", { p_game: x.id });
       } catch (e) {
@@ -141,9 +142,9 @@ async function start() {
       }
       const res = document.createElement("div");
       res.className = "rg-result";
-      res.innerHTML = `<p class="eyebrow">RESULT</p><h2>${x.emoji} ${esc(x.name)}</h2>
+      res.innerHTML = `<p class="eyebrow">RESULT</p><h2>${x.emoji} ${esc(title || x.name)}</h2>
         <div class="rg-res-row"><div class="rg-res-card" style="--c:${COLOR[0]}">${avatar(me)}<b>${esc(me)}</b>
-          <strong>${score.toLocaleString()}</strong>${lines.map((l) => `<small>${esc(l)}</small>`).join("")}</div></div>
+          <strong>${score.toLocaleString()}</strong>${lines.filter(Boolean).map((l) => `<small>${esc(l)}</small>`).join("")}</div></div>
         <p class="rg-note">${note}</p>
         <div class="btn-row"><button class="btn btn-line grow" data-r="list">목록</button><button class="btn btn-ink grow" data-r="again">${icon("refresh", 16)} 다시</button></div>`;
       w.appendChild(res);
