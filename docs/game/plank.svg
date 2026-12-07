@@ -1,0 +1,41 @@
+<svg width="512" height="128" viewBox="0 0 512 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+<g id="Generated illustration" clip-path="url(#clip0_0_1)">
+<g id="wood-board">
+<path id="Vector" d="M0 12H512V116H0V12Z" fill="#DDA15F"/>
+<path id="Vector_2" d="M0 17H512V38C470 38 460 30 420 31C365 32 344 43 290 39C238 35 216 27 165 30C95 34 70 43 0 38V17Z" fill="#EAB579"/>
+<path id="Vector_3" d="M0 99C60 99 85 108 140 105C202 101 224 92 280 96C337 100 350 108 406 106C455 104 472 99 512 99V116H0V99Z" fill="#C98A4C"/>
+<path id="Vector_4" d="M0 62C48 62 64 52 100 50C139 48 152 61 194 64C259 69 276 55 329 54C383 53 397 68 440 67C474 66 486 62 512 62V84C476 84 452 93 418 87C373 79 363 72 328 74C279 77 260 86 208 82C161 78 148 73 108 75C60 77 47 84 0 84V62Z" fill="#E5AC6C"/>
+</g>
+<g id="wood-grain">
+<path id="Vector_5" d="M0 32C47 32 65 25 104 26C143 27 156 35 197 34C235 33 245 28 272 29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#A86B37"/>
+<path id="Vector_6" d="M316 28C350 28 362 36 402 37C451 38 468 32 512 32" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#A86B37"/>
+<path id="Vector_7" d="M0 53C40 53 64 43 100 42C142 41 153 52 187 55C224 58 247 49 276 48" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#B4783F"/>
+<path id="Vector_8" d="M0 91C48 91 70 81 105 81C139 81 158 91 197 93C244 95 271 85 300 86" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#A86B37"/>
+<path id="Vector_9" d="M203 72C243 76 265 62 309 62" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#B4783F"/>
+<path id="Vector_10" d="M290 43C325 42 342 46 357 50C374 55 390 54 406 48C438 37 466 53 512 53" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#A86B37"/>
+<path id="Vector_11" d="M308 96C333 94 344 84 362 83C384 81 395 90 419 93C456 98 475 91 512 91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#A86B37"/>
+<path id="Vector_12" d="M47 104C80 101 91 98 113 99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#B4783F"/>
+<path id="Vector_13" d="M203 105C227 105 247 99 268 100" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#B4783F"/>
+<path id="Vector_14" d="M425 105C449 107 463 103 482 102" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#B4783F"/>
+</g>
+<g id="left-knot">
+<path id="Vector_15" d="M69 65C85 61 96 51 116 52C139 53 150 64 166 66C150 69 137 77 117 75C97 74 86 67 69 65Z" fill="#D09554" stroke-width="3" stroke-linejoin="round" stroke="#A86B37"/>
+<path id="Vector_16" d="M101 64C106 59 124 58 132 64C127 70 109 70 101 64Z" fill="#B4773D" stroke-width="3" stroke="#955B2E"/>
+<path id="Vector_17" d="M112 64H122" stroke-width="3" stroke-linecap="round" stroke="#7F4B29"/>
+</g>
+<g id="right-knot">
+<path id="Vector_18" d="M339 67C353 64 363 57 378 59C394 60 400 69 415 72C400 74 388 80 375 77C360 75 351 68 339 67Z" fill="#D09554" stroke-width="3" stroke-linejoin="round" stroke="#A86B37"/>
+<path id="Vector_19" d="M365 67C371 63 382 64 389 70C383 74 371 73 365 67Z" fill="#B4773D" stroke-width="3" stroke="#955B2E"/>
+<path id="Vector_20" d="M374 68L380 69" stroke-width="3" stroke-linecap="round" stroke="#7F4B29"/>
+</g>
+<g id="board-edges">
+<path id="Vector_21" d="M0 12H512M0 116H512" stroke-width="6" stroke="#17130F"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_1">
+<rect width="512" height="128" fill="white"/>
+</clipPath>
+</defs>
+</svg>

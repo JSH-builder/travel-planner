@@ -1,0 +1,15 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+<g id="Generated icon">
+<g id="wooden-handle">
+<path id="Vector" d="M171 112C127 117 78 114 33 110C22 109 17 117 17 128C17 139 22 147 33 146C79 142 127 139 171 144V112Z" fill="#F26532" stroke-width="8" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_2" d="M35 124C53 127 69 127 85 126" stroke-width="5" stroke-linecap="round" stroke="black"/>
+<path id="Vector_3" d="M109 132C123 131 136 131 147 132" stroke-width="4" stroke-linecap="round" stroke="black"/>
+</g>
+<g id="steel-head">
+<path id="Vector_4" d="M174 64C188 61 216 61 228 66C233 68 235 74 234 80L229 106C226 120 226 136 229 150L234 176C235 182 233 188 228 190C214 195 188 195 174 191C168 189 166 184 167 177L171 150C173 135 173 121 171 106L167 79C166 72 168 66 174 64Z" fill="#AAB3BE" stroke-width="8" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_5" d="M180 72C192 70 211 70 223 73L222 86C209 82 194 82 181 84L180 72Z" fill="#DCE2E8"/>
+<path id="Vector_6" d="M177 173C191 176 212 176 226 172" stroke-width="6" stroke-linecap="round" stroke="black"/>
+</g>
+</g>
+</svg>

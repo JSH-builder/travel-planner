@@ -168,9 +168,20 @@ export function play(w, { done, audio: ac, offset = 0 }) {
   w.addEventListener("pointerdown", onTap);
   setTimeout(() => w.querySelector("[data-msg]")?.remove(), BEAT * 8 * 1000);
 
-  // ---------- 그리기 ----------
+  // ---------- 그리기 (그림: Figma AI로 만든 docs/game/*.svg) ----------
+  const img = (n) => Object.assign(new Image(), { src: new URL(`../game/${n}.svg`, import.meta.url).href });
+  const ART = { bg: img("workshop"), plank: img("plank"), nail: img("nail"), hammer: img("hammer"), quokka: img("quokka") };
+  const ok = (i) => i.complete && i.naturalWidth > 0;
   let raf = 0;
   let over = false;
+  function outline(text, x, y, color) { // 밝은 배경에서도 보이게 진한 테두리
+    g.lineJoin = "round";
+    g.lineWidth = 6;
+    g.strokeStyle = "#2b1a10";
+    g.strokeText(text, x, y);
+    g.fillStyle = color;
+    g.fillText(text, x, y);
+  }
   function draw(now) {
     if (over) return;
     const t = ac.currentTime - offset;
@@ -186,94 +197,85 @@ export function play(w, { done, audio: ac, offset = 0 }) {
     }
     const W = innerWidth;
     const H = innerHeight;
-    const hx = W * 0.36; // 망치가 내리치는 자리
-    const boardY = H * 0.62;
-    const v = W * 0.42; // 판자가 흐르는 속도 (px/초)
+    const boardY = H * 0.68; // 판자 윗면
+    const PH = Math.min(70, H * 0.09); // 판자 두께
+    const Q = Math.min(W * 0.62, H * 0.36); // 쿼카 크기
+    const qx = W * 0.01 - Q * 0.08;
+    const qy = boardY - Q * 0.86;
+    const hand = { x: qx + Q * (410 / 512), y: qy + Q * (195 / 512) };
+    const hx = Math.min(W * 0.72, qx + Q * 1.12); // 망치가 내리치는 자리
+    const v = W * 0.45; // 판자가 흐르는 속도 (px/초)
     g.clearRect(0, 0, W, H);
-    // 판자
-    const shift = (t * v) % 80;
-    g.fillStyle = "#c98b54";
-    g.fillRect(0, boardY, W, 54);
-    g.fillStyle = "#b47641";
-    for (let x = -shift; x < W; x += 80) g.fillRect(x, boardY, 3, 54);
-    g.fillStyle = "#8a5530";
-    g.fillRect(0, boardY + 54, W, 10);
-    // 박자 표시 (망치 자리 아래 점)
-    const ph = ((t - T0) / BEAT) % 1;
-    g.fillStyle = `rgba(255,255,255,${0.15 + Math.max(0, 0.6 - ph * 2)})`;
-    g.beginPath();
-    g.arc(hx, boardY + 90, 7, 0, Math.PI * 2);
-    g.fill();
-    // 못
+    // 배경: 공방 (화면을 덮게)
+    if (ok(ART.bg)) {
+      const s = Math.max(W / 1024, boardY / 400);
+      g.drawImage(ART.bg, (W - 1024 * s) / 2, boardY - 400 * s, 1024 * s, 640 * s);
+    }
+    g.fillStyle = "#7a4a2a";
+    g.fillRect(0, boardY + PH * 0.8, W, H);
+    // 쿼카 (판자 뒤에 서 있음)
+    if (ok(ART.quokka)) g.drawImage(ART.quokka, qx, qy, Q, Q);
+    // 못 (판자보다 먼저 → 판자에 박힌 부분은 가려짐)
     for (const n of nails) {
       if (t < beatTime(n.place) - 0.02) continue;
       const x = hx + v * (beatTime(n.hit) - t);
-      if (x < -40 || x > W + 40) continue;
-      const big = n.kind === "b";
-      const small = n.kind === "q";
-      const len = big ? 54 : small ? 30 : 42;
+      if (x < -60 || x > W + 60) continue;
+      const k = n.kind === "b" ? 1.3 : n.kind === "q" ? 0.72 : 1;
+      const nh = PH * 1.25 * k; // 못 길이
+      const nw = nh / 2;
       const appear = Math.min(1, (t - beatTime(n.place)) / 0.08);
-      let stick = len; // 판자 위로 나온 길이
+      let sink = 0; // 판자 속으로 들어간 정도 (0~1)
       let bend = 0;
-      if (n.state === "perfect") stick = 4;
-      else if (n.state === "good") stick = 12;
+      if (n.state === "perfect") sink = 0.92;
+      else if (n.state === "good") sink = 0.7;
       else if (n.state === "ok") {
-        stick = 18;
-        bend = n.late ? -0.5 : 0.5;
-      } else if (n.state === "miss") bend = 0.9;
+        sink = 0.5;
+        bend = n.late ? -0.45 : 0.45;
+      } else if (n.state === "miss") bend = 0.8;
+      const drop = (1 - appear) * 30;
       g.save();
-      g.translate(x, boardY);
-      g.rotate(bend * 0.9);
       g.globalAlpha = appear;
-      g.fillStyle = "#9aa3ad";
-      g.fillRect(-3, -stick, 6, stick);
-      g.fillStyle = "#6b7480";
-      g.fillRect(big ? -12 : small ? -6 : -9, -stick - 5, big ? 24 : small ? 12 : 18, 6);
+      g.translate(x, boardY + PH * 0.25 + nh * sink - drop);
+      g.rotate(bend);
+      if (ok(ART.nail)) g.drawImage(ART.nail, -nw / 2, -nh, nw, nh * 1.05);
       g.restore();
     }
-    // 쿼카 + 망치
-    const sw = Math.max(0, 1 - (now - swing) / 160);
-    const cx = hx - 70;
-    const cy = boardY - 120;
-    g.fillStyle = "#c69c6d";
+    // 판자 (흐름)
+    if (ok(ART.plank)) {
+      const tw = PH * 4;
+      const shift = (t * v) % tw;
+      for (let x = -shift; x < W; x += tw) g.drawImage(ART.plank, x, boardY, tw + 1, PH);
+    }
+    // 박자 표시 (망치 자리 아래 점)
+    const ph = (((t - T0) / BEAT) % 1 + 1) % 1;
+    g.fillStyle = `rgba(255,255,255,${0.2 + Math.max(0, 0.7 - ph * 2)})`;
     g.beginPath();
-    g.arc(cx, cy, 42, 0, Math.PI * 2);
-    g.fill(); // 얼굴
-    g.beginPath();
-    g.arc(cx - 28, cy - 30, 13, 0, Math.PI * 2);
-    g.arc(cx + 28, cy - 30, 13, 0, Math.PI * 2);
-    g.fill(); // 귀
-    g.fillStyle = "#3b2a20";
-    g.beginPath();
-    g.arc(cx - 14, cy - 4, 4.5, 0, Math.PI * 2);
-    g.arc(cx + 14, cy - 4, 4.5, 0, Math.PI * 2);
+    g.arc(hx, boardY + PH + 22, 7, 0, Math.PI * 2);
     g.fill();
-    g.beginPath();
-    g.arc(cx, cy + 9, 4, 0, Math.PI * 2);
-    g.fill(); // 코
-    g.strokeStyle = "#3b2a20";
-    g.lineWidth = 2.5;
-    g.beginPath();
-    g.arc(cx, cy + 14, 9, 0.15 * Math.PI, 0.85 * Math.PI);
-    g.stroke(); // 웃는 입
-    g.fillStyle = "rgba(255,140,140,.5)";
-    g.beginPath();
-    g.arc(cx - 26, cy + 10, 7, 0, Math.PI * 2);
-    g.arc(cx + 26, cy + 10, 7, 0, Math.PI * 2);
-    g.fill(); // 볼
-    // 망치 (위로 들었다가 탭하면 내리침)
-    const px = cx + 32;
-    const py = cy + 28; // 어깨
-    const L = Math.hypot(hx - px, boardY - 14 - py);
-    const down = Math.atan2(boardY - 14 - py, hx - px);
-    g.save();
-    g.translate(px, py);
-    g.rotate(down - 1.5 * (1 - sw)); // 평소엔 들고 있다가, 탭하면 판자까지
-    g.fillStyle = "#8a5530";
-    g.fillRect(0, -5, L - 10, 10);
-    g.fillStyle = "#4b5563";
-    g.fillRect(L - 14, -20, 26, 40);
-    g.restore();
+    // 망치: 들고 있다가 탭하면 못 자리까지 내리침 (손을 축으로 회전)
+    const sw = Math.max(0, 1 - (now - swing) / 170);
+    const target = { x: hx, y: boardY - 6 };
+    const L = Math.hypot(target.x - hand.x, target.y - hand.y);
+    const down = Math.atan2(target.y - hand.y, target.x - hand.x);
+    if (ok(ART.hammer)) {
+      const hw = L / 0.66; // 그림에서 손잡이 끝(0.12) ~ 머리 가운데(0.78)
+      g.save();
+      g.translate(hand.x, hand.y);
+      g.rotate(down - 1.55 * (1 - sw));
+      g.drawImage(ART.hammer, -hw * 0.12, -hw / 2, hw, hw);
+      g.restore();
+    }
+    if (sw > 0.6) { // 쾅 효과
+      g.strokeStyle = `rgba(255,255,255,${(sw - 0.6) * 2.5})`;
+      g.lineWidth = 4;
+      for (let k = 0; k < 6; k++) {
+        const a = -Math.PI / 2 + (k - 2.5) * 0.45;
+        g.beginPath();
+        g.moveTo(hx + Math.cos(a) * 30, boardY - 10 + Math.sin(a) * 30);
+        g.lineTo(hx + Math.cos(a) * 52, boardY - 10 + Math.sin(a) * 52);
+        g.stroke();
+      }
+    }
     // 판정 글자
     while (pops.length && now - pops[0].at > 600) pops.shift();
     g.textAlign = "center";
@@ -282,15 +284,14 @@ export function play(w, { done, audio: ac, offset = 0 }) {
       g.globalAlpha = a;
       g.fillStyle = p.miss ? "#bbb" : "#fff";
       g.font = "800 28px system-ui, sans-serif";
-      g.fillText(p.text, hx, boardY - 170 - (1 - a) * 24);
+      outline(p.text, hx, boardY - H * 0.2 - (1 - a) * 24, p.miss ? "#ddd" : "#fff");
       g.globalAlpha = 1;
     });
     if (combo >= 3) {
-      g.fillStyle = "rgba(255,255,255,.9)";
-      g.font = "900 34px system-ui, sans-serif";
-      g.fillText(`${combo}`, W * 0.78, H * 0.3);
-      g.font = "700 12px system-ui, sans-serif";
-      g.fillText("COMBO", W * 0.78, H * 0.3 + 18);
+      g.font = "900 38px system-ui, sans-serif";
+      outline(`${combo}`, W * 0.8, H * 0.3, "#ffd23f");
+      g.font = "800 13px system-ui, sans-serif";
+      outline("COMBO", W * 0.8, H * 0.3 + 20, "#fff");
     }
     w.querySelector("[data-s]").textContent = score.toLocaleString();
     if (t > beatTime(totalBeats) + 0.3) return finish();

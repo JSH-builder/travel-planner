@@ -3,11 +3,11 @@
  * 새 게임 = GAMES에 한 줄 + game-<id>.js 의 play(w, {done, audio, offset}) + game_add_score 허용 목록
  * 박자 맞추기: 폰·이어폰마다 소리가 늦게 나오는 만큼을 재서 리듬 게임에 보정 (localStorage rhythmOffset)
  */
-import { rpc } from "./api.js?v=2612072234";
-import { icon } from "./icons.js?v=2612072234";
-import { askName } from "./ui.js?v=2612072234";
-import { esc, store, toast } from "./util.js?v=2612072234";
-import { avatar, usInfo } from "./life.js?v=2612072234";
+import { rpc } from "./api.js?v=2612072242";
+import { icon } from "./icons.js?v=2612072242";
+import { askName } from "./ui.js?v=2612072242";
+import { esc, store, toast } from "./util.js?v=2612072242";
+import { avatar, usInfo } from "./life.js?v=2612072242";
 
 const $app = document.getElementById("app");
 const COLOR = ["#ff4d2e", "#3e63dd"];
@@ -24,11 +24,11 @@ const ac = () => {
 
 /** 게임 목록: 새 게임은 여기에 한 줄 추가 → 위쪽 탭에 나옴 */
 const GAMES = [
-  { id: "nail", name: "못 박기", emoji: "🔨", rhythm: true, load: () => import("./game-nail.js?v=2612072234"),
+  { id: "nail", name: "못 박기", emoji: "🔨", rhythm: true, load: () => import("./game-nail.js?v=2612072242"),
     how: "판자 위에 못이 ‘톡’ 하고 놓이면 한 박 뒤에 탭해서 쾅! ‘톡톡’은 반 박 간격으로 두 번, 낮은 ‘통’은 두 박 뒤에. 소리를 잘 들어야 해요." },
-  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612072234"),
+  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612072242"),
     how: "과일을 떨어뜨려 같은 과일끼리 부딪히면 한 단계 큰 과일이 돼요. 블루베리 → … → 수박! 과일이 위쪽 빨간 선을 넘어 2초 넘게 있으면 끝." },
-  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612072234"),
+  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612072242"),
     how: "옆 과자와 자리를 바꿔 같은 과자 3개 이상을 줄 세우면 팡! 60초 동안 최대한 많이. 4개를 맞추면 줄 전체를 지우는 과자가 생기고 1초 보너스." },
 ];
 let tab = GAMES[0].id;
