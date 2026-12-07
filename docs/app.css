@@ -1379,10 +1379,19 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .m3-canvas { border-radius: 18px; background: rgba(255,255,255,.04); }
 .m3-time.hurry b { color: #ff6b4a; }
 .m3-tip { margin: 12px 0 0; font-size: 13px; opacity: .75; }
-.gm-nail { background: linear-gradient(#3a2a4f, #1b1426); }
+.gm-nail { background: #e4e7d6; color: #2b2b2b; }
 .nl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .nl-msg { position: absolute; left: 0; right: 0; top: 16%; text-align: center; font-size: 19px; font-weight: 800; line-height: 1.5; pointer-events: none; }
 .nl-msg small { font-size: 14px; font-weight: 500; opacity: .8; }
-.gm-nail .rg-hud, .gm-nail .nl-msg { text-shadow: 0 2px 0 #2b1a10, 0 0 6px rgba(43,26,16,.8); }
-.gm-nail .rg-x { background: rgba(43,26,16,.55); border-radius: 50%; }
+.gm-nail .rg-hud, .gm-nail .nl-msg { color: #2b2b2b; text-shadow: none; }
+.gm-nail .rg-x { color: #2b2b2b; }
 .gm-nail .nl-msg { top: 9%; }
+.gm-nail { background: #e1e4d0; }
+.nl-intro { position: absolute; inset: 0; z-index: 2; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 24px 18px;
+  background: #e1e4d0; color: #262626; text-align: center; }
+.nl-say { margin: 0; font-size: 19px; line-height: 1.5; padding: 14px 18px; background: #f6f5ec; border: 2px solid #262626; border-radius: 10px; }
+.nl-panels { display: flex; gap: 10px; max-width: 100%; }
+.nl-panels canvas { width: min(44vw, 200px); height: auto; transform: rotate(-1.2deg); }
+.nl-panels canvas + canvas { transform: rotate(1.4deg); }
+.nl-sub { margin: 0; font-size: 13px; opacity: .75; max-width: 320px; }
+.nl-intro .btn { max-width: 320px; }
