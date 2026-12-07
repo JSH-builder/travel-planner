@@ -3,11 +3,12 @@
  * 새 게임 = GAMES에 한 줄 + game-<id>.js 의 play(w, {done, audio, offset}) + game_add_score 허용 목록
  * 박자 맞추기: 폰·이어폰마다 소리가 늦게 나오는 만큼을 재서 리듬 게임에 보정 (localStorage rhythmOffset)
  */
-import { rpc } from "./api.js?v=2612072345";
-import { icon } from "./icons.js?v=2612072345";
-import { askName } from "./ui.js?v=2612072345";
-import { esc, store, toast } from "./util.js?v=2612072345";
-import { avatar, usInfo } from "./life.js?v=2612072345";
+import { rpc } from "./api.js?v=2612080009";
+import { icon } from "./icons.js?v=2612080009";
+import { askName } from "./ui.js?v=2612080009";
+import { esc, store, toast } from "./util.js?v=2612080009";
+import { avatar, usInfo } from "./life.js?v=2612080009";
+import { makeSound } from "./game-sound.js?v=2612080009";
 
 const $app = document.getElementById("app");
 const COLOR = ["#ff4d2e", "#3e63dd"];
@@ -24,11 +25,11 @@ const ac = () => {
 
 /** 게임 목록: 새 게임은 여기에 한 줄 추가 → 위쪽 탭에 나옴 */
 const GAMES = [
-  { id: "nail", name: "못 박기", emoji: "🔨", rhythm: true, load: () => import("./game-nail.js?v=2612072345"),
+  { id: "nail", name: "못 박기", emoji: "🔨", rhythm: true, load: () => import("./game-nail.js?v=2612080009"),
     how: "손이 박자에 맞춰 못을 세우면, 다음 마디에 같은 박자로 탭해서 쾅쾅! 못 사이 간격이 곧 박자 간격이에요. 연습 3번 뒤엔 리듬이 점점 바뀌어요." },
-  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612072345"),
+  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612080009"),
     how: "과일을 떨어뜨려 같은 과일끼리 부딪히면 한 단계 큰 과일이 돼요. 블루베리 → … → 수박! 과일이 위쪽 빨간 선을 넘어 2초 넘게 있으면 끝." },
-  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612072345"),
+  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612080009"),
     how: "옆 과자와 자리를 바꿔 같은 과자 3개 이상을 줄 세우면 팡! 60초 동안 최대한 많이. 4개를 맞추면 줄 전체를 지우는 과자가 생기고 1초 보너스." },
 ];
 let tab = GAMES[0].id;
@@ -98,26 +99,36 @@ async function start() {
   } catch {
     return toast("게임을 불러오지 못했어요. 인터넷을 확인해 주세요");
   }
-  const { w, close } = overlay(`<button class="icon-btn light rg-x" data-x aria-label="그만하기">${icon("x", 24)}</button>`);
+  const sound = makeSound(audio); // 배경 음악 · 효과음 (음소거는 폰마다 기억)
+  const { w, close } = overlay(`<button class="icon-btn light rg-x" data-x aria-label="그만하기">${icon("x", 24)}</button>
+    <button class="rg-mute" data-mute aria-label="소리 켜고 끄기">${sound.muted ? "🔇" : "🔊"}</button>`);
   w.classList.add(`gm-${x.id}`);
   let ended = false;
   let stop = null;
-  w.querySelector("[data-x]").addEventListener("click", () => {
+  const halt = () => {
     ended = true;
     stop?.();
+    sound.stop();
+  };
+  w.querySelector("[data-x]").addEventListener("click", () => {
+    halt();
     close();
   });
-  window.addEventListener("hashchange", () => {
-    ended = true;
-    stop?.();
-  }, { once: true });
+  w.querySelector("[data-mute]").addEventListener("click", (e) => {
+    e.stopPropagation();
+    sound.setMute(!sound.muted);
+    e.currentTarget.textContent = sound.muted ? "🔇" : "🔊";
+  });
+  window.addEventListener("hashchange", halt, { once: true });
   stop = mod.play(w, {
     me,
     audio,
+    sound,
     offset: offset(),
     done: async ({ score, acc = null, combo = null, lines = [] }) => {
       if (ended) return;
       ended = true;
+      sound.stopBgm();
       let note = "";
       try {
         const r = await rpc("game_add_score", { p_game: x.id, p_song: "-", p_diff: "normal", p_player: me, p_score: score, p_acc: acc, p_combo: combo });

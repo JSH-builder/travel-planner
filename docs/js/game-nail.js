@@ -35,7 +35,7 @@ for (const key of MAIN) {
 }
 const TOTAL_BEATS = (bar + 1) * 4;
 
-export function play(w, { done, audio: ac, offset = 0 }) {
+export function play(w, { done, audio: ac, offset = 0, sound }) {
   w.insertAdjacentHTML("beforeend", `<canvas class="nl-canvas"></canvas>
     <div class="rg-hud"><b data-s>0</b><span>못 박기</span></div>
     <div class="nl-intro" data-intro>
@@ -247,7 +247,7 @@ export function play(w, { done, audio: ac, offset = 0 }) {
   // ---------- 소리 ----------
   const out = ac.createGain();
   out.gain.value = 0.8;
-  out.connect(ac.destination);
+  out.connect(sound?.master || ac.destination); // 음소거 스위치를 거침
   const noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
   noiseBuf.getChannelData(0).forEach((_, i, a) => (a[i] = Math.random() * 2 - 1));
   function tone(t, freq, len, type = "sine", vol = 0.3, to = null) {
