@@ -211,7 +211,7 @@ def sync_previews(cloud: Cloud) -> None:
     except (OSError, ValueError):
         have = {}
     now = {f: (MUSIC_DIR / f).stat().st_mtime for f in songs()}
-    gone = [k for k in have if k not in now]
+    gone = [k for k in have if not k.startswith("_") and k not in now]
     todo = [f for f in now if f not in have or have[f].get("mtime") != now[f]]
     if not gone and not todo and have.get("_published"):
         return

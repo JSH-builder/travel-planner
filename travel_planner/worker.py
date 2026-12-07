@@ -431,10 +431,14 @@ def run(cloud: Cloud, youtube_api_key: str = "", vapid_private_key: str = "") ->
             if time.monotonic() - last_backup > BACKUP_EVERY_SEC:
                 backup(cloud)
                 last_backup = time.monotonic()
-            videojob.sync_music(cloud)  # 앱에서 올린 노래 (드라이브 희희락락/음악) → 노래 폴더
-            videojob.publish_songs(cloud)  # 영상용 노래 목록 (앱에서 고르기)
-            videojob.sync_previews(cloud)  # 노래 15초 미리 듣기 (앱에서 ▶)
-            gamejob.sync_game(cloud)  # 리듬 게임 박자표
+            for side in (videojob.sync_music,  # 앱에서 올린 노래 (드라이브 희희락락/음악) → 노래 폴더
+                         videojob.publish_songs,  # 영상용 노래 목록 (앱에서 고르기)
+                         videojob.sync_previews,  # 노래 15초 미리 듣기 (앱에서 ▶)
+                         gamejob.sync_game):  # 리듬 게임 박자표
+                try:
+                    side(cloud)
+                except Exception as e:  # 곁다리 작업이 실패해도 작업기는 계속
+                    _log(f"⚠️ {side.__name__} 실패: {e}")
             job = cloud.owner_rpc("claim_job")
             if job:
                 process(cloud, job)
