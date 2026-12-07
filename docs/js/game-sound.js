@@ -17,6 +17,12 @@ const SONGS = {
       72, 76, 79, 76, 84, null, 79, null, 81, null, 79, 76, 74, null, 76, null],
     clap: true,
   },
+  stack: {
+    bpm: 112,
+    chords: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]], // C G Am F
+    mel: [79, null, 76, null, 72, 74, 76, null, 79, null, 74, null, 71, 72, 74, null,
+      76, null, 72, null, 69, 71, 72, null, 74, 72, 69, null, 72, null, null, null],
+  },
 };
 
 export function makeSound(ac) {
