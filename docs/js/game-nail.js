@@ -6,6 +6,9 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
+import { fileUrl, rpc } from "./api.js?v=2612080118";
+import { shareTokenWithSW } from "./drive.js?v=2612080118";
+
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
 // 한 마디 안에서 못을 세우는 박 (0~3.5)
@@ -24,9 +27,9 @@ export const STAGES = [
   { name: "리듬 바꾸기", sub: "반 박이 섞여요", bpm: 116, main: ["a", "d", "b", "d", "c", "f", "d", "c"] },
   { name: "엇박 조심", sub: "박과 박 사이를 쳐요", bpm: 124, main: ["a", "e", "g", "d", "e", "h", "g", "f"] },
   { name: "고양이 방해", sub: "냥이가 화면을 가려요. 소리를 믿어요!", bpm: 118, main: ["a", "c", "d", "e", "f", "g", "d", "h"], cat: true },
-  { name: "잔소리 태우기", sub: "흘러오는 잔소리 쪽지를 라이터로! 하트는 태우면 안 돼요", bpm: 112, lighter: true },
+  { name: "잔소리 태우기", sub: "노래에 맞춰 불을 켜고, 쪽지가 다 타면 손을 떼요. 하트 사진은 피하세요", bpm: 112, lighter: true },
 ];
-const LIGHTER_BARS = ["b", "a", "c", "b", "d", "a", "e", "c", "f", "d", "g", "c"]; // 마디마다 쪽지가 오는 박
+const LIGHTER_BARS = ["b", "a", "c", "b", "d", "a", "e", "c", "f", "d", "g", "c"]; // 기본 연습 패턴
 const NAGS = ["설거지!", "양말!", "늦지 마", "연락 좀", "일찍 자", "물 마셔", "운동해", "정리해"];
 const CHORDS = [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]]; // C Am F G
 const INK = "#262626";
@@ -50,6 +53,10 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       <div class="nl-stages">${STAGES.map((st, k) => `<button type="button" class="nl-stage ${k === 0 ? "on" : ""}" data-stage="${k}" ${k + 1 > unlocked() ? "disabled" : ""}>
         <b>${k + 1}</b><span>${st.name}</span>${k + 1 > unlocked() ? "<i>🔒</i>" : ""}</button>`).join("")}</div>
       <p class="nl-sub" data-stage-sub>${STAGES[0].sub}</p>
+      <label class="nl-song-pick" data-song-wrap hidden>게임 음악
+        <select data-song><option value="">노래를 불러오는 중…</option></select>
+        <small>길게 누르는 동안 태우고, 종이가 다 타면 손을 떼세요.</small>
+      </label>
       <button class="btn btn-ink btn-block" data-go>시작</button>
     </div>`);
   const cv = w.querySelector(".nl-canvas");
@@ -253,6 +260,8 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   let STAGE = STAGES[0];
   let stageNo = 1;
   let BEAT = 0.5;
+  let pickedSong = null;
+  let gameSongAudio = null;
   let rounds = [];
   let BREAK_BAR = -1;
   let TOTAL_BEATS = 0;
@@ -265,11 +274,16 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     nails.length = 0;
     let bar = 2; // 0~1마디: 준비
     if (STAGE.lighter) {
-      LIGHTER_BARS.forEach((key, bi) => P[key].forEach((o, i) => {
-        const heart = bi >= 2 && (bi * 7 + i * 3) % 6 === 0; // 셋째 마디부터 가끔 하트
-        nails.push({ hit: (bar + bi) * 4 + o, kind: heart ? "heart" : "paper", text: NAGS[(bi + i) % NAGS.length], state: null });
-      }));
-      TOTAL_BEATS = (bar + LIGHTER_BARS.length + 2) * 4;
+      const chart = pickedSong?.notes?.normal || [];
+      const duration = Math.min(52, Number(pickedSong?.dur) || 52);
+      const beatSec = BEAT;
+      const notes = chart.length ? chart.filter((sec) => sec < duration - 1) : LIGHTER_BARS.flatMap((key, bi) => P[key].map((o) => (bar + bi) * 4 * beatSec + o * beatSec));
+      notes.forEach((at, i) => {
+        const heart = i >= 8 && (i * 7) % 13 === 0;
+        const center = Math.max(2, Number(at));
+        nails.push({ hit: (center + 0.16) / beatSec, center, kind: heart ? "heart" : "paper", text: NAGS[i % NAGS.length], state: null, burn: 0 });
+      });
+      TOTAL_BEATS = duration / beatSec;
       return;
     }
     for (let j = 0; j < (STAGE.practice || 0); j++, bar += 2) rounds.push({ start: bar * 4, pat: P.a, practice: STAGE.practice - j });
@@ -352,25 +366,63 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   let raf = 0;
   let over = false;
   let pick = 0;
+  const songWrap = intro.querySelector("[data-song-wrap]");
+  const songSelect = intro.querySelector("[data-song]");
+  let gameSongs = [];
+  async function loadGameSongs() {
+    songWrap.hidden = false;
+    if (gameSongs.length) return;
+    songSelect.innerHTML = '<option value="">Loading songs...</option>';
+    try {
+      await shareTokenWithSW(true);
+      gameSongs = (await rpc("game_songs") || []).filter((song) => song.audio && song.notes?.normal?.length && ["Past", "\ud574\uc11d"].includes(song.title));
+      const requested = ["Past", "해석"];
+      gameSongs.sort((a, b) => requested.indexOf(a.title) - requested.indexOf(b.title));
+      songSelect.innerHTML = gameSongs.length ? gameSongs.map((song, i) => `<option value="${i}">${song.title} · ${song.bpm} BPM</option>`).join("") : '<option value="">No game songs found</option>';
+      pickedSong = gameSongs.find((song) => song.title === "Past") || gameSongs[0] || null;
+      if (pickedSong) songSelect.value = String(gameSongs.indexOf(pickedSong));
+    } catch {
+      songSelect.innerHTML = '<option value="">Unable to load songs</option>';
+    }
+  }
+  songSelect.addEventListener("change", () => { pickedSong = gameSongs[Number(songSelect.value)] || null; });
   intro.querySelectorAll("[data-stage]").forEach((btn) => btn.addEventListener("click", (e) => {
     e.stopPropagation();
     pick = Number(btn.dataset.stage);
     intro.querySelectorAll("[data-stage]").forEach((x) => x.classList.toggle("on", x === btn));
     intro.querySelector("[data-stage-sub]").textContent = STAGES[pick].sub;
+    if (STAGES[pick].lighter) loadGameSongs();
+    else songWrap.hidden = true;
   }));
   intro.querySelector("[data-go]").addEventListener("click", (e) => {
     e.stopPropagation();
+    if (STAGES[pick].lighter && !pickedSong) return;
+    if (STAGES[pick].lighter) {
+      STAGES[pick].bpm = Number(pickedSong.bpm) || STAGES[pick].bpm;
+      if (!gameSongAudio) {
+        gameSongAudio = new Audio();
+        gameSongAudio.preload = "auto";
+        const source = ac.createMediaElementSource(gameSongAudio);
+        const songGain = ac.createGain();
+        songGain.gain.value = 0.7;
+        source.connect(songGain).connect(out);
+      }
+      gameSongAudio.pause();
+      gameSongAudio.src = fileUrl(pickedSong.audio);
+      gameSongAudio.currentTime = 0;
+    }
     build(pick);
     intro.remove();
     if (ac.state === "suspended") ac.resume();
-    T0 = ac.currentTime + 0.4;
+    if (STAGE.lighter) gameSongAudio.play().catch(() => {});
+    T0 = ac.currentTime + (STAGE.lighter ? 0 : 0.4);
     let schedBeat = 0;
     const calls = STAGE.lighter ? [] : [...nails].sort((a, b) => a.call - b.call);
     let ci = 0;
     sched = setInterval(() => {
       const until = ac.currentTime + 0.25;
       while (schedBeat < TOTAL_BEATS && beatTime(schedBeat) < until) {
-        music(schedBeat, beatTime(schedBeat));
+        if (!STAGE.lighter) music(schedBeat, beatTime(schedBeat));
         schedBeat++;
       }
       while (ci < calls.length && beatTime(calls[ci].call) < until) {
@@ -391,6 +443,11 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   const onTap = (ev) => {
     if (!Number.isFinite(T0) || ev.target.closest("[data-x],.rg-result,[data-intro]")) return;
     const t = ac.currentTime + ((ev.timeStamp || performance.now()) - performance.now()) / 1000 - offset;
+    if (STAGE.lighter) {
+      flameDown = true;
+      SFX.flick(ac.currentTime);
+      return;
+    }
     swing = performance.now();
     let best = null;
     for (const n of nails) {
@@ -400,8 +457,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       if (Math.abs(d) <= WIN.ok && (!best || Math.abs(d) < Math.abs(t - beatTime(best.hit)))) best = n;
     }
     if (!best) {
-      if (STAGE.lighter) SFX.flick(ac.currentTime);
-      else SFX.tap(ac.currentTime);
+      SFX.tap(ac.currentTime);
       return;
     }
     if (best.kind === "heart") { // 우리 사진을 태움!
@@ -417,11 +473,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     const d = Math.abs(t - beatTime(best.hit));
     best.state = d <= WIN.perfect ? "perfect" : d <= WIN.good ? "good" : "ok";
     best.late = t > beatTime(best.hit);
-    if (STAGE.lighter) {
-      best.burnAt = performance.now();
-      SFX.flick(ac.currentTime);
-      SFX.burn(ac.currentTime);
-    } else SFX.hit(ac.currentTime);
+    SFX.hit(ac.currentTime);
     cnt[best.state]++;
     combo++;
     maxCombo = Math.max(maxCombo, combo);
@@ -429,7 +481,47 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     pops.push({ text: { perfect: "완벽!", good: "좋아", ok: "아슬" }[best.state], at: performance.now() });
     navigator.vibrate?.(best.state === "perfect" ? 15 : 8);
   };
+  let flameDown = false;
+  let lastLighterFrame = 0;
+  function releaseLighter() {
+    if (!flameDown) return;
+    flameDown = false;
+    const t = ac.currentTime - offset;
+    swing = performance.now();
+    const best = nails.filter((n) => !n.state && n.burn > 0).sort((a, b) => Math.abs(t - beatTime(a.hit)) - Math.abs(t - beatTime(b.hit)))[0];
+    if (!best || Math.abs(t - beatTime(best.hit)) > WIN.ok) return;
+    if (best.kind === "heart") {
+      best.state = "burnt";
+      best.burnAt = performance.now();
+      SFX.miss(ac.currentTime);
+      combo = 0;
+      score = Math.max(0, score - 50);
+      pops.push({ text: "Do not burn the photo!", at: performance.now(), miss: true });
+      return;
+    }
+    const duration = 54 / (Math.min(innerWidth, 520) * 0.34);
+    const complete = best.burn >= duration * 0.82;
+    const d = Math.abs(t - beatTime(best.hit));
+    best.state = complete ? (d <= WIN.perfect ? "perfect" : d <= WIN.good ? "good" : "ok") : "miss";
+    best.burnAt = performance.now();
+    if (best.state === "miss") {
+      cnt.miss++;
+      combo = 0;
+      SFX.miss(ac.currentTime);
+      pops.push({ text: "Hold until the paper is gone", at: performance.now(), miss: true });
+      return;
+    }
+    cnt[best.state]++;
+    combo++;
+    maxCombo = Math.max(maxCombo, combo);
+    score += PTS[best.state] + Math.min(combo, 30) * 2;
+    SFX.burn(ac.currentTime);
+    pops.push({ text: { perfect: "Perfect!", good: "Nice!", ok: "Close!" }[best.state], at: performance.now() });
+    navigator.vibrate?.(best.state === "perfect" ? 15 : 8);
+  }
   w.addEventListener("pointerdown", onTap);
+  window.addEventListener("pointerup", releaseLighter);
+  window.addEventListener("pointercancel", releaseLighter);
 
   // ---------- 그리기 ----------
   let hamX = null;
@@ -634,14 +726,19 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     g.lineTo(fx, flameY - 6);
     g.stroke();
     g.setLineDash([]);
+    const frameDt = lastLighterFrame ? Math.min(0.05, (now - lastLighterFrame) / 1000) : 0;
+    lastLighterFrame = now;
     for (const n of nails) {
-      const x = fx + (beatTime(n.hit) - (t + 0)) * v;
+      const target = beatTime(n.hit);
+      const centerAt = target - (pw / v) / 2;
+      const x = fx + (centerAt - t) * v;
+      if (flameDown && !n.state && Math.abs(x - fx) < pw / 2) n.burn = Math.min(pw / v, n.burn + frameDt);
       if (x < -pw || x > W + pw) continue;
       const top = sag(x) + 6;
-      let keep = 1; // 타고 남은 비율 (아래부터 탐)
+      let keep = n.burn > 0 ? Math.max(0, 1 - n.burn / (pw / v)) : 1; // 타고 남은 비율 (아래부터 탐)
       if (n.burnAt) {
         const u = (now - n.burnAt) / 550;
-        keep = Math.max(0, 1 - u);
+        keep = Math.max(0, keep * (1 - u));
         if (Math.random() < 0.6 && keep > 0) ashes.push({ x: x + (Math.random() - 0.5) * pw, y: top + ph * keep, vy: 20 + Math.random() * 40, vx: (Math.random() - 0.5) * 30, age: 0 });
       }
       // 빨래집게
@@ -715,7 +812,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       g.fillRect(A.x, A.y, 3, 2);
     }
     // 라이터 든 손 + 불꽃
-    const sw = Math.max(0, 1 - (now - swing) / 220);
+    const sw = flameDown ? 1 : 0;
     const k = (H * 0.5) / 811;
     if (ready(ART.lighter)) {
       const lx = fx - 135 * k;
@@ -783,7 +880,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       opened = `${stageNo + 1}단계가 열렸어요! 🔓`;
     }
     const rank = acc >= 90 ? "최고예요! 🔨✨" : acc >= 75 ? "좋아요!" : acc >= 60 ? "괜찮아요" : "다시 도전!";
-    done({ score, acc, combo: maxCombo, song: `stage${stageNo}`, title: `${stageNo}단계 · ${STAGE.name}`, lines: [rank, opened, `정확도 ${acc}% · 최대 콤보 ${maxCombo}`,
+    done({ score, acc, combo: maxCombo, song: STAGE.lighter ? (pickedSong?.title || `stage${stageNo}`) : `stage${stageNo}`, title: `${stageNo}단계 · ${STAGE.name}`, lines: [rank, opened, `정확도 ${acc}% · 최대 콤보 ${maxCombo}`,
       `완벽 ${cnt.perfect} · 좋아 ${cnt.good} · 아슬 ${cnt.ok} · 놓침 ${cnt.miss}`] });
   }
   function stop() {
@@ -792,6 +889,10 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     cancelAnimationFrame(raf);
     removeEventListener("resize", fit);
     w.removeEventListener("pointerdown", onTap);
+    window.removeEventListener("pointerup", releaseLighter);
+    window.removeEventListener("pointercancel", releaseLighter);
+    gameSongAudio?.pause();
+    gameSongAudio = null;
     out.gain.setTargetAtTime(0, ac.currentTime, 0.05); // 예약해 둔 소리 끄기
   }
   return stop;
