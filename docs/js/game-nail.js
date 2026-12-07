@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612080232";
-import { shareTokenWithSW } from "./drive.js?v=2612080232";
+import { fileUrl, rpc } from "./api.js?v=2612080702";
+import { shareTokenWithSW } from "./drive.js?v=2612080702";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -464,17 +464,17 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   async function loadGameSongs() {
     songWrap.hidden = false;
     if (gameSongs.length) return;
-    songSelect.innerHTML = '<option value="">Loading songs...</option>';
+    songSelect.innerHTML = '<option value="">노래 불러오는 중…</option>';
     try {
       await shareTokenWithSW(true);
-      gameSongs = (await rpc("game_songs") || []).filter((song) => song.audio && song.notes?.normal?.length && song.title === "Past");
-      const requested = ["Past"];
-      gameSongs.sort((a, b) => requested.indexOf(a.title) - requested.indexOf(b.title));
-      songSelect.innerHTML = gameSongs.length ? gameSongs.map((song, i) => `<option value="${i}">${song.title} · ${song.bpm} BPM</option>`).join("") : '<option value="">No game songs found</option>';
+      gameSongs = (await rpc("game_songs") || []).filter((song) => song.audio && song.notes?.normal?.length && song.sub === "내 노래");
+      const order = (sg) => { const k = ["Past", "해석"].indexOf(sg.title); return k < 0 ? 99 : k; };
+      gameSongs.sort((a, b) => order(a) - order(b));
+      songSelect.innerHTML = gameSongs.length ? gameSongs.map((song, i) => `<option value="${i}">${song.title} · ${song.bpm} BPM</option>`).join("") : '<option value="">노래가 아직 없어요 (추억 영상 → 내 노래 추가)</option>';
       pickedSong = gameSongs.find((song) => song.title === "Past") || gameSongs[0] || null;
       if (pickedSong) songSelect.value = String(gameSongs.indexOf(pickedSong));
     } catch {
-      songSelect.innerHTML = '<option value="">Unable to load songs</option>';
+      songSelect.innerHTML = '<option value="">노래를 불러오지 못했어요</option>';
     }
   }
   songSelect.addEventListener("change", () => { pickedSong = gameSongs[Number(songSelect.value)] || null; });
@@ -487,7 +487,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     intro.querySelector("[data-nail-panels]").hidden = lighter;
     intro.querySelector("[data-lighter-preview]").hidden = !lighter;
     intro.querySelector("[data-intro-title]").innerHTML = lighter
-      ? "<b>Past</b>에 맞춰<br>쪽지를 천천히 태워요."
+      ? "고른 노래에 맞춰<br>쪽지를 천천히 태워요."
       : "제가 못을 세우면,<br><b>같은 박자로</b> 망치를 쳐서 박아 주세요.";
     intro.querySelector("[data-intro-help]").textContent = lighter
       ? "불꽃에 닿기 전 꾹 누르고, 쪽지가 다 타면 떼세요. 다음 쪽지가 올 때까지 숨을 고를 수 있어요."
@@ -506,7 +506,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
         gameSongAudio.preload = "auto";
         const source = ac.createMediaElementSource(gameSongAudio);
         songGainNode = ac.createGain();
-        songGainNode.gain.value = 0.1;
+        songGainNode.gain.value = 0.75;
         source.connect(songGainNode).connect(out);
       }
       gameSongAudio.pause();
@@ -514,7 +514,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       gameSongAudio.currentTime = 0;
     }
     build(pick);
-    w.querySelector(".rg-hud span").textContent = STAGE.lighter ? "Past · 라이터" : "못 박기";
+    w.querySelector(".rg-hud span").textContent = STAGE.lighter ? `${pickedSong.title} · 라이터` : "못 박기";
     intro.remove();
     if (ac.state === "suspended") ac.resume();
     if (STAGE.lighter) gameSongAudio.play().catch(() => {});
@@ -549,7 +549,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     if (STAGE.lighter) {
       flameDown = true;
       clearTimeout(songRestoreTimer);
-      songGainNode?.gain.setTargetAtTime(0.045, ac.currentTime, 0.08);
+      songGainNode?.gain.setTargetAtTime(0.55, ac.currentTime, 0.08);
       SFX.flick(ac.currentTime);
       startFlame(ac.currentTime);
       return;
@@ -704,11 +704,11 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     if (!flameDown) return;
     flameDown = false;
     const t = gameSongAudio.currentTime - offset;
-    songGainNode?.gain.setTargetAtTime(0.045, ac.currentTime, 0.08);
+    songGainNode?.gain.setTargetAtTime(0.55, ac.currentTime, 0.08);
     stopFlame(ac.currentTime);
     SFX.extinguish(ac.currentTime);
     clearTimeout(songRestoreTimer);
-    songRestoreTimer = setTimeout(() => songGainNode?.gain.setTargetAtTime(0.1, ac.currentTime, 0.28), 650);
+    songRestoreTimer = setTimeout(() => songGainNode?.gain.setTargetAtTime(0.75, ac.currentTime, 0.28), 650);
     swing = performance.now();
     const best = nails.filter((n) => {
       const d = t - beatTime(n.hit);
@@ -764,7 +764,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   }
   function draw(now) {
     if (over) return;
-    const t = STAGE.lighter ? gameSongAudio.currentTime : ac.currentTime - offset;
+    const t = STAGE.lighter ? gameSongAudio.currentTime - offset : ac.currentTime - offset;
     for (const n of nails) { // 지나간 못 = 놓침
       const missWindow = STAGE.lighter ? LIGHTER_RELEASE.late : WIN.ok;
       if (!n.state && t - beatTime(n.hit) > missWindow) {

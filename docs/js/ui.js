@@ -1,6 +1,6 @@
 /* 화면 부품: 바텀시트, 사진·영상 뷰어, 유튜브 플레이어, 이름 묻기 */
-import { icon } from "./icons.js?v=2612080232";
-import { $, esc, store } from "./util.js?v=2612080232";
+import { icon } from "./icons.js?v=2612080702";
+import { $, esc, store } from "./util.js?v=2612080702";
 
 let current = null; // 열린 시트 {el, close}
 
@@ -241,7 +241,7 @@ export function openViewer(items, index, actions = {}) {
     if (v === "cover") actions.onCover(i);
     if (v === "download") {
       const it = items[i];
-      const { saveMedia } = await import("./save.js?v=2612080232");
+      const { saveMedia } = await import("./save.js?v=2612080702");
       saveMedia(it.src, it.kind, actions.saveName || "");
     }
     if (v === "delete" && (await askYes("이 사진·영상을 삭제할까요?"))) {
