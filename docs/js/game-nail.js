@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612080129";
-import { shareTokenWithSW } from "./drive.js?v=2612080129";
+import { fileUrl, rpc } from "./api.js?v=2612080130";
+import { shareTokenWithSW } from "./drive.js?v=2612080130";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -897,7 +897,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       g.fill();
     }
     // 글
-    if (beats < 8) say(beats < 4 ? `${stageNo}단계 · ${STAGE.name}\n쪽지가 불꽃 위에 올 때 탭! 하트는 그냥 보내요` : "하나, 둘, 셋, 넷!", W, H * 0.62);
+    // The intro already explains hold/release; start straight with the selected song.
     while (pops.length && now - pops[0].at > 700) pops.shift();
     g.textAlign = "center";
     pops.forEach((q) => {
