@@ -1379,3 +1379,7 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .m3-canvas { border-radius: 18px; background: rgba(255,255,255,.04); }
 .m3-time.hurry b { color: #ff6b4a; }
 .m3-tip { margin: 12px 0 0; font-size: 13px; opacity: .75; }
+.gm-nail { background: linear-gradient(#3a2a4f, #1b1426); }
+.nl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nl-msg { position: absolute; left: 0; right: 0; top: 16%; text-align: center; font-size: 19px; font-weight: 800; line-height: 1.5; pointer-events: none; }
+.nl-msg small { font-size: 14px; font-weight: 500; opacity: .8; }
