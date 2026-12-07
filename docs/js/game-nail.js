@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612080708";
-import { shareTokenWithSW } from "./drive.js?v=2612080708";
+import { fileUrl, rpc } from "./api.js?v=2612080712";
+import { shareTokenWithSW } from "./drive.js?v=2612080712";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -168,7 +168,8 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   }
   // 손·망치 그림: ChatGPT 이미지 모델(gpt-image, Figma 안에서)로 그려 배경을 투명하게 오린 것 (docs/game). 못 불러오면 위의 선 그림으로
   const img = (n) => Object.assign(new Image(), { src: new URL(`../game/${n}.png`, import.meta.url).href });
-  const ART = { hand: img("hand"), hammer: img("hammer"), cat: img("cat"), lighter: img("lighter") };
+  const ART = { hand: img("hand"), hammer: img("hammer"), cat: img("cat"), lighter: img("lighter"), lighter2: img("lighter2"),
+    room: Object.assign(new Image(), { src: new URL("../game/room.jpg", import.meta.url).href }) };
   const ready = (i) => i.complete && i.naturalWidth > 0;
   /** 못을 집은 손: (x,y) = 엄지·검지 사이 못 머리 자리. 그림 346×944, 못 머리 (215,903), 맨 위 팔 양쪽 x=109·317 */
   function hand(c, x, y, s) {
@@ -634,6 +635,13 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     flameNoiseGain = null;
   }
   function drawLighterRoom(W, H, now) {
+    if (ready(ART.room)) { // gpt-image로 그린 노을빛 방
+      const s0 = Math.max(W / 768, H / 1152);
+      g.drawImage(ART.room, (W - 768 * s0) / 2, (H - 1152 * s0) / 2, 768 * s0, 1152 * s0);
+      g.fillStyle = "rgba(255,240,245,.12)";
+      g.fillRect(0, 0, W, H);
+      return;
+    }
     const wall = g.createLinearGradient(0, 0, 0, H);
     wall.addColorStop(0, "#f5e3ef");
     wall.addColorStop(0.58, "#f3e4df");
@@ -950,7 +958,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   const ashes = [];
   function drawLighter(now, t, beats, W, H) {
     const { paperH: ph, speed: v } = lighterMetrics(W);
-    const y0 = H * 0.29;
+    const y0 = H * 0.37; // 줄을 조금 내려 손이 화면을 덜 차지하게
     const fx = W * 0.64;
     const flameY = y0 + ph + 30;
     drawLighterRoom(W, H, now);
@@ -1055,67 +1063,41 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       g.fillStyle = `rgba(60,50,50,${0.6 * (1 - A.age / 1.2)})`;
       g.fillRect(A.x, A.y, 3, 2);
     }
-    // 라이터 든 손 + 불꽃
+    // 라이터 든 손 (그림 373×694, 라이터 굴뚝 위 = (155,35)) — 소매가 화면 아래 끝까지 닿게
     const sw = flameDown ? 1 : 0;
-    const handCropH = 580;
-    const k = (H * 0.27) / handCropH;
-    if (ready(ART.lighter)) {
-      const lx = fx - 135 * k;
-      const ly = flameY - 58 * k + (1 - sw) * 6;
-      const sleeveY = ly + handCropH * k - 2;
-      const sleeve = g.createLinearGradient(fx, sleeveY, fx, H);
-      sleeve.addColorStop(0, "#d59aa1");
-      sleeve.addColorStop(0.5, "#c98691");
-      sleeve.addColorStop(1, "#bb7482");
-      g.fillStyle = sleeve;
-      g.strokeStyle = "rgba(121,74,80,.34)";
-      g.lineWidth = 1.2;
-      const sleeveHalf = 80 * k;
-      g.beginPath();
-      g.moveTo(fx - sleeveHalf, sleeveY);
-      g.quadraticCurveTo(fx - 40, sleeveY + H * 0.12, fx - 52, H * 0.88);
-      g.lineTo(fx - Math.min(52, W * 0.13), H);
-      g.lineTo(fx + Math.min(52, W * 0.13), H);
-      g.quadraticCurveTo(fx + 47, H * 0.84, fx + sleeveHalf, sleeveY);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.strokeStyle = "rgba(255,235,222,.48)";
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(fx - 31 * k / 0.39, sleeveY + 5);
-      g.quadraticCurveTo(fx, sleeveY + 11, fx + sleeveHalf, sleeveY + 5);
-      g.stroke();
-      g.drawImage(ART.lighter, 0, 0, 325, handCropH, lx, ly, 325 * k, handCropH * k);
+    if (ready(ART.lighter2)) {
+      const k = Math.max((H - flameY + 24) / (694 - 35), (W * 0.42) / 373);
+      g.drawImage(ART.lighter2, fx - 155 * k, flameY - 35 * k + (1 - sw) * 4, 373 * k, 694 * k);
+    } else if (ready(ART.lighter)) {
+      const k = (H * 0.27) / 580;
+      g.drawImage(ART.lighter, 0, 0, 325, 580, fx - 135 * k, flameY - 58 * k, 325 * k, 580 * k);
     }
     if (sw > 0) {
-      const fh = 42 + Math.sin(now / 90) * 4;
-      const fl = g.createRadialGradient(fx, flameY - fh * 0.3, 2, fx, flameY - fh * 0.3, fh * 0.75);
-      fl.addColorStop(0, "#fff6c8");
-      fl.addColorStop(0.42, "#ffc36f");
-      fl.addColorStop(1, "rgba(255,106,61,0)");
+      const fh = 40 + Math.sin(now / 80) * 4 + Math.sin(now / 37) * 2;
+      const halo = g.createRadialGradient(fx, flameY - fh * 0.4, 2, fx, flameY - fh * 0.4, fh * 1.4);
+      halo.addColorStop(0, "rgba(255,200,140,.35)");
+      halo.addColorStop(1, "rgba(255,200,140,0)");
+      g.fillStyle = halo;
+      g.fillRect(fx - fh * 1.4, flameY - fh * 1.9, fh * 2.8, fh * 2.8);
+      const fl = g.createLinearGradient(fx, flameY, fx, flameY - fh);
+      fl.addColorStop(0, "rgba(255,150,70,.95)");
+      fl.addColorStop(0.55, "rgba(255,214,140,.95)");
+      fl.addColorStop(1, "rgba(255,246,214,0.2)");
       g.fillStyle = fl;
       g.beginPath();
-      g.moveTo(fx - 12, flameY + 2);
-      g.quadraticCurveTo(fx - 16, flameY - fh * 0.55, fx, flameY - fh);
-      g.quadraticCurveTo(fx + 16, flameY - fh * 0.55, fx + 12, flameY + 2);
+      g.moveTo(fx - 10, flameY);
+      g.quadraticCurveTo(fx - 15, flameY - fh * 0.55, fx + Math.sin(now / 60) * 2, flameY - fh);
+      g.quadraticCurveTo(fx + 15, flameY - fh * 0.55, fx + 10, flameY);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "rgba(90,150,255,.75)"; // 파란 심지
+      g.beginPath();
+      g.moveTo(fx - 5, flameY);
+      g.quadraticCurveTo(fx - 6, flameY - fh * 0.25, fx, flameY - fh * 0.38);
+      g.quadraticCurveTo(fx + 6, flameY - fh * 0.25, fx + 5, flameY);
       g.closePath();
       g.fill();
     }
-    // 화면 아래는 탁자 가장자리처럼 부드럽게 가려 팔이 화면을 길게 채우지 않게 한다.
-    const tableY = H * 0.84;
-    const table = g.createLinearGradient(0, tableY, 0, H);
-    table.addColorStop(0, "rgba(244,224,214,.72)");
-    table.addColorStop(0.08, "rgba(238,216,205,.88)");
-    table.addColorStop(1, "rgba(232,207,195,.98)");
-    g.fillStyle = table;
-    g.fillRect(0, tableY, W, H - tableY);
-    g.strokeStyle = "rgba(141,103,99,.18)";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(0, tableY);
-    g.quadraticCurveTo(W / 2, tableY - 4, W, tableY);
-    g.stroke();
     // 판정 문구와 콤보를 매번 띄우지 않아 노래와 손동작에 집중할 수 있게 한다.
     while (pops.length && now - pops[0].at > 700) pops.shift();
     w.querySelector("[data-s]").textContent = score.toLocaleString();
