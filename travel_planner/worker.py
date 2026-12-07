@@ -18,7 +18,7 @@ import urllib.request
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import enrich, push, videojob, vouchers, youtube
+from . import enrich, gamejob, push, videojob, vouchers, youtube
 from .cloud import Cloud, CloudError
 from .planner import (
     DEFAULT_MAX_SEARCHES, BlogResult, Cancelled, PlanResult, RecommendResult, YoutubeResult,
@@ -434,6 +434,7 @@ def run(cloud: Cloud, youtube_api_key: str = "", vapid_private_key: str = "") ->
             videojob.sync_music(cloud)  # 앱에서 올린 노래 (드라이브 희희락락/음악) → 노래 폴더
             videojob.publish_songs(cloud)  # 영상용 노래 목록 (앱에서 고르기)
             videojob.sync_previews(cloud)  # 노래 15초 미리 듣기 (앱에서 ▶)
+            gamejob.sync_game(cloud)  # 리듬 게임 박자표
             job = cloud.owner_rpc("claim_job")
             if job:
                 process(cloud, job)
