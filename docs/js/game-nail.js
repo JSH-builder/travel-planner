@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612080717";
-import { shareTokenWithSW } from "./drive.js?v=2612080717";
+import { fileUrl, rpc } from "./api.js?v=2612080720";
+import { shareTokenWithSW } from "./drive.js?v=2612080720";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -51,13 +51,7 @@ const CHORDS = [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]]; // C Am
 const INK = "#262626";
 const PAPER = "#f6f5ec";
 const BG = "#e1e4d0";
-const unlocked = () => {
-  try {
-    return Math.max(1, Number(localStorage.getItem("nailUnlocked") || 1));
-  } catch {
-    return 1;
-  }
-};
+const unlocked = () => STAGES.length; // 잠금 없음: 단계는 언제든 골라서
 
 export function play(w, { done, audio: ac, offset = 0, sound }) {
   w.insertAdjacentHTML("beforeend", `<canvas class="nl-canvas"></canvas>
@@ -1186,15 +1180,8 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     stop();
     const total = nails.filter((n) => n.kind !== "heart").length || 1;
     const acc = Math.round(((cnt.perfect + cnt.good * 0.7 + cnt.ok * 0.3) / total) * 1000) / 10;
-    let opened = "";
-    if (acc >= 70 && stageNo < STAGES.length && stageNo + 1 > unlocked()) {
-      try {
-        localStorage.setItem("nailUnlocked", String(stageNo + 1));
-      } catch {}
-      opened = `${stageNo + 1}단계가 열렸어요! 🔓`;
-    }
     const rank = acc >= 90 ? "최고예요! 🔨✨" : acc >= 75 ? "좋아요!" : acc >= 60 ? "괜찮아요" : "다시 도전!";
-    done({ score, acc, combo: maxCombo, song: STAGE.lighter ? (pickedSong?.title || `stage${stageNo}`) : `stage${stageNo}`, title: `${stageNo}단계 · ${STAGE.name}`, lines: [rank, opened, `정확도 ${acc}% · 최대 콤보 ${maxCombo}`,
+    done({ score, acc, combo: maxCombo, song: STAGE.lighter ? (pickedSong?.title || `stage${stageNo}`) : `stage${stageNo}`, title: `${stageNo}단계 · ${STAGE.name}`, lines: [rank, `정확도 ${acc}% · 최대 콤보 ${maxCombo}`,
       `완벽 ${cnt.perfect} · 좋아 ${cnt.good} · 아슬 ${cnt.ok} · 놓침 ${cnt.miss}`] });
   }
   function stop() {
