@@ -3,11 +3,12 @@
  * - 둘이 한 폰: 왼쪽 반은 나, 오른쪽 반은 상대. 노트가 4개씩 번갈아 내려와요
  * - 박자 맞추기: 폰·이어폰마다 소리가 늦게 나오는 만큼을 재서 보정 (localStorage)
  */
-import { fileUrl, rpc } from "./api.js?v=2612072208";
-import { icon } from "./icons.js?v=2612072208";
-import { askName } from "./ui.js?v=2612072208";
-import { esc, store, toast } from "./util.js?v=2612072208";
-import { avatar, usInfo } from "./life.js?v=2612072208";
+import { fileUrl, rpc } from "./api.js?v=2612072215";
+import { icon } from "./icons.js?v=2612072215";
+import { askName } from "./ui.js?v=2612072215";
+import { esc, store, toast } from "./util.js?v=2612072215";
+import { avatar, usInfo } from "./life.js?v=2612072215";
+import { driveFn } from "./drive.js?v=2612072215";
 
 const $app = document.getElementById("app");
 const DIFF = { easy: "쉬움", normal: "보통", hard: "어려움" };
@@ -29,7 +30,15 @@ const ac = () => {
   return ctx;
 };
 
-export async function gamePage() {
+/** 게임 목록: 새 게임은 여기에 한 줄 추가 → 위쪽 탭에 나옴 */
+const GAMES = [{ id: "rhythm", name: "리듬 탭", icon: "music" }];
+let tab = "rhythm";
+const tabs = () => `<nav class="game-tabs" aria-label="게임">${GAMES.map((x) =>
+  `<a class="${x.id === tab ? "on" : ""}" href="#/game/${x.id}">${icon(x.icon, 16)} ${esc(x.name)}</a>`).join("")}
+  <span class="soon">더 만들 예정</span></nav>`;
+
+export async function gamePage(id = "rhythm") {
+  tab = GAMES.some((x) => x.id === id) ? id : "rhythm";
   $app.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
   me = await askName();
   try {
@@ -58,8 +67,9 @@ function draw() {
   });
   $app.innerHTML = `<div class="page game-page">
     <header class="page-head"><a class="icon-btn" href="#/" aria-label="처음 화면">${icon("back", 24)}</a>
-      <div class="grow"><p class="eyebrow">COUPLE GAME</p><h1 class="display sm">리듬 탭</h1></div>
-      <button class="chip-btn sm" data-g="calib">${icon("clock", 14)} 박자 맞추기</button></header>
+      <div class="grow"><p class="eyebrow">COUPLE GAME</p><h1 class="display sm">커플 게임</h1></div></header>
+    ${tabs()}
+    <div class="game-tool"><button class="chip-btn sm" data-g="calib">${icon("clock", 14)} 박자 맞추기</button></div>
     <div class="vs-card">
       <div>${avatar(me)}<b>${esc(me)}</b><span>${wins.me}곡 1등</span></div>
       <span class="vs">VS</span>
@@ -196,10 +206,31 @@ function calibrate() {
 }
 
 // ---------- 게임 ----------
+let tok = null;
+/** 노래 파일: 드라이브에서 바로 받기 (사진용 서비스 워커를 거치지 않아 어느 화면에서 열어도 됨) */
+async function fetchSong(path) {
+  if (!String(path).startsWith("gd:")) return fetch(fileUrl(path));
+  for (let k = 0; k < 2; k++) {
+    if (!tok || tok.exp < Date.now() + 60000 || k) {
+      const r = await driveFn({ action: "token" });
+      tok = { v: r.access_token, exp: r.expires_at || Date.now() + 3000000 };
+    }
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(path.slice(3))}?alt=media`,
+      { headers: { Authorization: `Bearer ${tok.v}` } });
+    if (res.status !== 401) return res;
+  }
+  throw new Error("드라이브 연결을 확인해 주세요");
+}
+
 async function loadAudio(s) {
   if (audioCache.has(s.audio)) return audioCache.get(s.audio);
-  const res = await fetch(fileUrl(s.audio));
-  if (!res.ok) throw new Error("노래를 불러오지 못했어요");
+  let res;
+  try {
+    res = await fetchSong(s.audio);
+  } catch (e) {
+    throw new Error(`노래를 불러오지 못했어요 · ${e.message}`);
+  }
+  if (!res.ok) throw new Error(`노래를 불러오지 못했어요 (${res.status})`);
   const buf = await ac().decodeAudioData(await res.arrayBuffer());
   audioCache.set(s.audio, buf);
   return buf;
