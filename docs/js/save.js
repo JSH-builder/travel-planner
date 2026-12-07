@@ -2,10 +2,10 @@
  * - 갤럭시 앱: 안드로이드가 직접 받아 갤러리 '희희락락' 앨범에 저장 (큰 영상도 OK)
  * - 아이폰·웹: 파일을 받아 공유 창을 열어 줌 → '비디오 저장' / '이미지 저장' (안 되면 내려받기)
  */
-import { bg } from "./native.js?v=2612072333";
-import { driveFn } from "./drive.js?v=2612072333";
-import { askYes } from "./ui.js?v=2612072333";
-import { toast } from "./util.js?v=2612072333";
+import { bg } from "./native.js?v=2612072345";
+import { driveFn } from "./drive.js?v=2612072345";
+import { askYes } from "./ui.js?v=2612072345";
+import { toast } from "./util.js?v=2612072345";
 
 const EXT = { "video/mp4": "mp4", "video/quicktime": "mov", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
 const driveIdOf = (src) => decodeURIComponent((String(src).match(/__drive\/([^/?#]+)/) || [])[1] || "");

@@ -72,7 +72,7 @@ export function play(w, { done, audio: ac, offset = 0 }) {
     }
   }
   /** 위에서 내려오는 손: (0,0) = 엄지·검지가 못 머리를 집는 자리 */
-  function hand(c, x, y, s) {
+  function handLine(c, x, y, s) {
     c.save();
     c.translate(x, y);
     c.scale(s, s);
@@ -95,7 +95,7 @@ export function play(w, { done, audio: ac, offset = 0 }) {
     c.restore();
   }
   /** 장도리: (x,y) = 망치 머리 아래(때리는 면) 가운데. 손잡이는 오른쪽, 그 끝을 손이 쥠 */
-  function hammer(c, x, y, s, tilt = 0) {
+  function hammerLine(c, x, y, s, tilt = 0) {
     c.save();
     c.translate(x, y);
     c.rotate(tilt);
@@ -132,6 +132,42 @@ export function play(w, { done, audio: ac, offset = 0 }) {
     c.moveTo(169, -42);
     c.lineTo(181, -41);
     c.stroke();
+    c.restore();
+  }
+  // 손·망치 그림: ChatGPT 이미지 모델(gpt-image, Figma 안에서)로 그려 배경을 투명하게 오린 것 (docs/game). 못 불러오면 위의 선 그림으로
+  const img = (n) => Object.assign(new Image(), { src: new URL(`../game/${n}.png`, import.meta.url).href });
+  const ART = { hand: img("hand"), hammer: img("hammer") };
+  const ready = (i) => i.complete && i.naturalWidth > 0;
+  /** 못을 집은 손: (x,y) = 엄지·검지 사이 못 머리 자리. 그림 346×944, 못 머리 (215,903), 맨 위 팔 양쪽 x=109·317 */
+  function hand(c, x, y, s) {
+    if (!ready(ART.hand)) return handLine(c, x, y, s);
+    const k = s * 0.52;
+    const left = x - 215 * k;
+    const top = y - 903 * k;
+    c.drawImage(ART.hand, left, top, 346 * k, 944 * k);
+    if (top > 0) { // 그림 위로 잘린 팔을 화면 끝까지
+      const a = left + 109 * k;
+      const b = left + 317 * k;
+      c.fillStyle = PAPER;
+      c.fillRect(a, 0, b - a, top + 1);
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(a + 0.5, 0);
+      c.lineTo(a + 0.5, top + 1);
+      c.moveTo(b - 0.5, 0);
+      c.lineTo(b - 0.5, top + 1);
+      c.stroke();
+    }
+  }
+  /** 망치를 쥔 손: (x,y) = 망치 때리는 면 가운데. 그림 873×310, 때리는 면 (35,306) */
+  function hammer(c, x, y, s, tilt = 0) {
+    if (!ready(ART.hammer)) return hammerLine(c, x, y, s, tilt);
+    const k = s * 0.5;
+    c.save();
+    c.translate(x, y);
+    c.rotate(tilt);
+    c.drawImage(ART.hammer, -35 * k, -306 * k, 873 * k, 310 * k);
     c.restore();
   }
   function nailShape(c, x, y, nh, sink, bend) { // y = 나무 윗면
@@ -175,6 +211,7 @@ export function play(w, { done, audio: ac, offset = 0 }) {
 
   // 설명 그림 두 칸 (① 손이 세움 ② 망치가 침)
   const panel = (c, n) => {
+    if (!c) return;
     c.fillStyle = BG;
     c.fillRect(0, 0, 300, 190);
     c.strokeStyle = INK;
@@ -187,16 +224,21 @@ export function play(w, { done, audio: ac, offset = 0 }) {
     if (n === 1) {
       nailShape(c, 95, 150, 30, 0, 0);
       nailShape(c, 140, 150, 30, 0, 0);
-      hand(c, 185, 116, 0.42);
+      nailShape(c, 185, 136, 30, 0, 0); // 손에 든 못
+      hand(c, 185, 102, 0.42);
     } else {
       nailShape(c, 95, 150, 30, 0.97, 0);
       nailShape(c, 140, 150, 30, 0, 0);
       nailShape(c, 185, 150, 30, 0, 0);
-      hammer(c, 140, 120, 0.5);
+      hammer(c, 140, 120, 0.34);
     }
   };
-  panel(w.querySelector("[data-p1]").getContext("2d"), 1);
-  panel(w.querySelector("[data-p2]").getContext("2d"), 2);
+  const panels = () => {
+    panel(w.querySelector("[data-p1]")?.getContext("2d"), 1);
+    panel(w.querySelector("[data-p2]")?.getContext("2d"), 2);
+  };
+  panels();
+  Object.values(ART).forEach((i) => i.addEventListener("load", () => w.querySelector("[data-p1]") && panels()));
 
   // ---------- 못 목록 ----------
   const nails = [];
@@ -397,6 +439,8 @@ export function play(w, { done, audio: ac, offset = 0 }) {
       g.stroke();
       blockShape(g, bx, topY, bw, bh);
       nails.filter((n) => n.ri === ri).forEach((n) => {
+        const dh = beats - n.call; // 손: 세우기 직전 내려와서 바로 올라감
+        if (dh > -0.4 && dh < 0.35) handsAt.push([xOf(bx, n.off), dh]);
         if (beats < n.call - 0.02) return;
         let sink = 0;
         let bend = 0;
@@ -408,8 +452,6 @@ export function play(w, { done, audio: ac, offset = 0 }) {
         } else if (n.state === "miss") bend = 0.3;
         const appear = Math.min(1, (beats - n.call) / 0.12);
         nailShape(g, xOf(bx, n.off), topY + (1 - appear) * 6, nh, sink, bend);
-        const d = beats - n.call; // 손: 세우기 직전 내려와서 바로 올라감
-        if (d > -0.4 && d < 0.35) handsAt.push([xOf(bx, n.off), d]);
       });
     });
     // 망치: 대답 마디에만, 다음에 칠 못 위에 들고 있다가 탭하면 쾅
@@ -437,7 +479,10 @@ export function play(w, { done, audio: ac, offset = 0 }) {
     } else hamX = null;
     handsAt.forEach(([x, d]) => {
       const reach = ease(1 - Math.min(1, Math.abs(d) / (d < 0 ? 0.4 : 0.35)));
-      hand(g, x + (1 - reach) * 30 * S, topY - nh - 6 - (1 - reach) * H * 0.3, S * 0.8);
+      const hx = x + (1 - reach) * 30 * S;
+      const hy = topY - nh - 6 - (1 - reach) * H * 0.3;
+      if (d < -0.02) nailShape(g, hx, hy + nh + 6, nh, 0, 0); // 아직 손에 든 못
+      hand(g, hx, hy, S * 0.8);
     });
 
     // 글: 연습 횟수 · 안내
