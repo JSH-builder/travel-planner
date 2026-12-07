@@ -1,18 +1,18 @@
 /* 앨범 탭 + 사진 보기·표지 고르기·올리기 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612080053";
-import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612080053";
-import { enqueue } from "./upload-queue.js?v=2612080053";
-import { icon } from "./icons.js?v=2612080053";
-import { isMaking, renderRecord } from "./record.js?v=2612080053";
-import { askYes, askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612080053";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612080232";
+import { bg, nativeEnqueue, nativePick } from "./native.js?v=2612080232";
+import { enqueue } from "./upload-queue.js?v=2612080232";
+import { icon } from "./icons.js?v=2612080232";
+import { isMaking, renderRecord } from "./record.js?v=2612080232";
+import { askYes, askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612080232";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612080053";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612080053";
-import { T, header, reload, render } from "./trip.js?v=2612080053";
-import { thumbTile } from "./trip-schedule.js?v=2612080053";
-import { act, closed, days, itemById, spots, trip, memoryVideoCard } from "./trip-shared.js?v=2612080053";
+} from "./util.js?v=2612080232";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612080232";
+import { T, header, reload, render } from "./trip.js?v=2612080232";
+import { thumbTile } from "./trip-schedule.js?v=2612080232";
+import { act, closed, days, itemById, spots, trip, memoryVideoCard } from "./trip-shared.js?v=2612080232";
 
 // ---------- 앨범 ----------
 export function album() {

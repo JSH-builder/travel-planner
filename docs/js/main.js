@@ -1,19 +1,19 @@
 /* 시작점: 주소(#/...)에 따라 화면 고르기 + 내 여행 목록·새 여행·로그인 */
-import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612080053";
-import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612080053";
-import { icon } from "./icons.js?v=2612080053";
-import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612080053";
-import { moneyPage } from "./money.js?v=2612080053";
-import { gamePage } from "./game.js?v=2612080053";
-import { searchPage } from "./search.js?v=2612080053";
-import { recapPage } from "./recap.js?v=2612080053";
-import { ourMap, stopMap } from "./map.js?v=2612080053";
-import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612080053";
-import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612080053";
-import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612080053";
-import { lazyWiki } from "./wiki.js?v=2612080053";
-import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612080053";
-import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612080053";
+import { CFG, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc } from "./api.js?v=2612080232";
+import { isOffline, onNetChange, pendingCount, setOffline } from "./offline.js?v=2612080232";
+import { icon } from "./icons.js?v=2612080232";
+import { homeTab, listHash, openTrip, stop } from "./trip.js?v=2612080232";
+import { moneyPage } from "./money.js?v=2612080232";
+import { gamePage } from "./game.js?v=2612080232";
+import { searchPage } from "./search.js?v=2612080232";
+import { recapPage } from "./recap.js?v=2612080232";
+import { ourMap, stopMap } from "./map.js?v=2612080232";
+import { datesPage, hub, kindNav, openLife } from "./life.js?v=2612080232";
+import { askYes, closeSheet, isInstalled, openInstallGuide, sheetIsOpen } from "./ui.js?v=2612080232";
+import { $, $$, bindProfile, dateRange, esc, phase, profileFields, readProfile, store, toast } from "./util.js?v=2612080232";
+import { lazyWiki } from "./wiki.js?v=2612080232";
+import { refresh, sessionEmail, signedIn, signIn, signOut, takeRedirect } from "./auth.js?v=2612080232";
+import { connectDrive, driveStatus, shareTokenWithSW } from "./drive.js?v=2612080232";
 
 const $app = document.getElementById("app");
 

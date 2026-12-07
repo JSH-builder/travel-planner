@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612080130";
-import { shareTokenWithSW } from "./drive.js?v=2612080130";
+import { fileUrl, rpc } from "./api.js?v=2612080232";
+import { shareTokenWithSW } from "./drive.js?v=2612080232";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -27,10 +27,17 @@ export const STAGES = [
   { name: "리듬 바꾸기", sub: "반 박이 섞여요", bpm: 116, main: ["a", "d", "b", "d", "c", "f", "d", "c"] },
   { name: "엇박 조심", sub: "박과 박 사이를 쳐요", bpm: 124, main: ["a", "e", "g", "d", "e", "h", "g", "f"] },
   { name: "고양이 방해", sub: "냥이가 화면을 가려요. 소리를 믿어요!", bpm: 118, main: ["a", "c", "d", "e", "f", "g", "d", "h"], cat: true },
-  { name: "잔소리 태우기", sub: "노래에 맞춰 불을 켜고, 쪽지가 다 타면 손을 떼요. 하트 사진은 피하세요", bpm: 112, lighter: true },
+  { name: "잔소리 태우기", sub: "쪽지가 불꽃에 닿으면 꾹 누르고, 다 타면 떼요. 급하게 연타하지 않아도 돼요", bpm: 112, lighter: true },
 ];
 const LIGHTER_BARS = ["b", "a", "c", "b", "d", "a", "e", "c", "f", "d", "g", "c"]; // 기본 연습 패턴
 const NAGS = ["설거지!", "양말!", "늦지 마", "연락 좀", "일찍 자", "물 마셔", "운동해", "정리해"];
+const LIGHTER_RELEASE = { early: 0.34, late: 0.62, complete: 0.9 };
+function lighterMetrics(width = innerWidth) {
+  const w = Math.max(280, width);
+  const paperW = Math.min(90, Math.max(70, w * 0.22));
+  const speed = Math.min(w, 520) * 0.17;
+  return { paperW, paperH: paperW * 1.28, speed, burnDuration: paperW / speed };
+}
 const CHORDS = [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]]; // C Am F G
 const INK = "#262626";
 const PAPER = "#f6f5ec";
@@ -47,9 +54,10 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   w.insertAdjacentHTML("beforeend", `<canvas class="nl-canvas"></canvas>
     <div class="rg-hud"><b data-s>0</b><span>못 박기</span></div>
     <div class="nl-intro" data-intro>
-      <p class="nl-say">제가 못을 세우면,<br><b>같은 박자로</b> 망치를 쳐서 박아 주세요.</p>
-      <div class="nl-panels"><canvas data-p1 width="300" height="190"></canvas><canvas data-p2 width="300" height="190"></canvas></div>
-      <p class="nl-sub">‘톡 톡 톡’ 세우면 → 다음에 ‘쾅 쾅 쾅’. 못 사이 간격이 박자 간격이에요.</p>
+      <p class="nl-say" data-intro-title>제가 못을 세우면,<br><b>같은 박자로</b> 망치를 쳐서 박아 주세요.</p>
+      <div class="nl-panels" data-nail-panels><canvas data-p1 width="300" height="190"></canvas><canvas data-p2 width="300" height="190"></canvas></div>
+      <canvas class="nl-lighter-preview" data-lighter-preview width="360" height="190" hidden></canvas>
+      <p class="nl-sub" data-intro-help>‘톡 톡 톡’ 세우면 → 다음에 ‘쾅 쾅 쾅’. 못 사이 간격이 박자 간격이에요.</p>
       <div class="nl-stages">${STAGES.map((st, k) => `<button type="button" class="nl-stage ${k === 0 ? "on" : ""}" data-stage="${k}" ${k + 1 > unlocked() ? "disabled" : ""}>
         <b>${k + 1}</b><span>${st.name}</span>${k + 1 > unlocked() ? "<i>🔒</i>" : ""}</button>`).join("")}</div>
       <p class="nl-sub" data-stage-sub>${STAGES[0].sub}</p>
@@ -252,7 +260,71 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     panel(w.querySelector("[data-p1]")?.getContext("2d"), 1);
     panel(w.querySelector("[data-p2]")?.getContext("2d"), 2);
   };
+  function lighterPreview(c) {
+    if (!c) return;
+    const bg = c.createLinearGradient(0, 0, 0, 190);
+    bg.addColorStop(0, "#f5e3ef");
+    bg.addColorStop(1, "#edd7cb");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 360, 190);
+    c.fillStyle = "rgba(255,255,255,.36)";
+    c.fillRect(18, 18, 62, 46);
+    c.strokeStyle = "rgba(118,91,93,.28)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(49, 18);
+    c.lineTo(49, 64);
+    c.moveTo(18, 42);
+    c.lineTo(80, 42);
+    c.stroke();
+    c.strokeStyle = "rgba(100,76,81,.6)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(16, 66);
+    c.quadraticCurveTo(180, 80, 344, 66);
+    c.stroke();
+    for (const [x, label, color] of [[110, "설거지!", "#fff8e8"], [184, "양말!", "#f7f0e5"], [258, "늦지 마", "#fbf3eb"]]) {
+      c.fillStyle = "#b88870";
+      c.beginPath();
+      c.roundRect(x - 4, 61, 8, 13, 3);
+      c.fill();
+      c.fillStyle = color;
+      c.strokeStyle = "rgba(112,85,78,.45)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.roundRect(x - 24, 72, 48, 68, 3);
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#5a4a48";
+      c.font = "11px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.fillText(label, x, 104);
+    }
+    c.fillStyle = "rgba(255,167,93,.2)";
+    c.beginPath();
+    c.ellipse(184, 151, 36, 10, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#e4bd92";
+    c.strokeStyle = "#806a60";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.roundRect(171, 128, 27, 48, 7);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#c4cbd0";
+    c.beginPath();
+    c.roundRect(173, 122, 23, 12, 3);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#ffb45e";
+    c.beginPath();
+    c.moveTo(184, 126);
+    c.quadraticCurveTo(176, 113, 184, 103);
+    c.quadraticCurveTo(192, 114, 184, 126);
+    c.fill();
+  }
   panels();
+  lighterPreview(w.querySelector("[data-lighter-preview]")?.getContext("2d"));
   Object.values(ART).forEach((i) => i.addEventListener("load", () => w.querySelector("[data-p1]") && panels()));
 
   // ---------- 못 목록 ----------
@@ -279,24 +351,26 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     let bar = 2; // 0~1마디: 준비
     if (STAGE.lighter) {
       const normal = pickedSong?.notes?.normal || [];
-      const chart = pickedSong?.notes?.hard?.length ? pickedSong.notes.hard : normal;
+      const chart = normal.length ? normal : (pickedSong?.notes?.hard || []);
       const duration = Math.min(52, Number(pickedSong?.dur) || 52);
       const beatSec = BEAT;
-      const notes = chart.length ? chart.filter((sec) => {
-        if (sec >= duration - 1) return false;
-        const beat = sec / beatSec;
-        const bar = Math.floor(beat / 4);
-        const inBar = beat % 4;
-        const offbeat = Math.abs(beat - Math.round(beat)) > 0.12;
-        switch (bar % 4) {
-          case 0: return !offbeat; // 곧은 박으로 숨 고르기
-          case 1: return true; // 원곡에서 찾아낸 엇박까지 따라가기
-          case 2: return offbeat || Math.round(beat) % 3 !== 1; // 한 박씩 비워 리듬 바꾸기
-          default: return inBar < 3.5; // 마디 끝에 짧은 쉼
-        }
-      }) : LIGHTER_BARS.flatMap((key, bi) => P[key].map((o) => (bar + bi) * 4 * beatSec + o * beatSec));
+      const raw = chart.length
+        ? chart.filter((sec) => sec >= 5 && sec < duration - 1).sort((a, b) => a - b)
+        : LIGHTER_BARS.flatMap((key, bi) => P[key].map((o) => (bar + bi) * 4 * beatSec + o * beatSec));
+      // Past's source chart marks every beat almost evenly. Build a sparse phrase over those beats:
+      // varied rests and occasional half-beat entries keep the song sync without rapid tapping.
+      const notes = [];
+      const steps = [3, 4, 3, 5, 3, 6, 4, 3, 5, 3, 4, 6];
+      let noteIndex = 0;
+      let phrase = 0;
+      while (noteIndex < raw.length) {
+        const syncopated = [2, 6, 9].includes(phrase % steps.length);
+        notes.push(raw[noteIndex] + (syncopated ? beatSec / 2 : 0));
+        noteIndex += steps[phrase % steps.length];
+        phrase++;
+      }
       notes.forEach((at, i) => {
-        const heart = i >= 8 && (i * 7) % 13 === 0;
+        const heart = i >= 10 && (i * 7) % 15 === 0;
         const center = Math.max(2, Number(at));
         nails.push({ hit: (center + 0.16) / beatSec, center, kind: heart ? "heart" : "paper", text: NAGS[i % NAGS.length], state: null, burn: 0 });
       });
@@ -393,8 +467,8 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     songSelect.innerHTML = '<option value="">Loading songs...</option>';
     try {
       await shareTokenWithSW(true);
-      gameSongs = (await rpc("game_songs") || []).filter((song) => song.audio && song.notes?.normal?.length && ["Past", "\ud574\uc11d"].includes(song.title));
-      const requested = ["Past", "해석"];
+      gameSongs = (await rpc("game_songs") || []).filter((song) => song.audio && song.notes?.normal?.length && song.title === "Past");
+      const requested = ["Past"];
       gameSongs.sort((a, b) => requested.indexOf(a.title) - requested.indexOf(b.title));
       songSelect.innerHTML = gameSongs.length ? gameSongs.map((song, i) => `<option value="${i}">${song.title} · ${song.bpm} BPM</option>`).join("") : '<option value="">No game songs found</option>';
       pickedSong = gameSongs.find((song) => song.title === "Past") || gameSongs[0] || null;
@@ -408,8 +482,18 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     e.stopPropagation();
     pick = Number(btn.dataset.stage);
     intro.querySelectorAll("[data-stage]").forEach((x) => x.classList.toggle("on", x === btn));
+    const lighter = STAGES[pick].lighter;
     intro.querySelector("[data-stage-sub]").textContent = STAGES[pick].sub;
-    if (STAGES[pick].lighter) loadGameSongs();
+    intro.querySelector("[data-nail-panels]").hidden = lighter;
+    intro.querySelector("[data-lighter-preview]").hidden = !lighter;
+    intro.querySelector("[data-intro-title]").innerHTML = lighter
+      ? "<b>Past</b>에 맞춰<br>쪽지를 천천히 태워요."
+      : "제가 못을 세우면,<br><b>같은 박자로</b> 망치를 쳐서 박아 주세요.";
+    intro.querySelector("[data-intro-help]").textContent = lighter
+      ? "불꽃에 닿기 전 꾹 누르고, 쪽지가 다 타면 떼세요. 다음 쪽지가 올 때까지 숨을 고를 수 있어요."
+      : "‘톡 톡 톡’ 세우면 → 다음에 ‘쾅 쾅 쾅’. 못 사이 간격이 박자 간격이에요.";
+    intro.classList.toggle("nl-lighter-intro", lighter);
+    if (lighter) loadGameSongs();
     else songWrap.hidden = true;
   }));
   intro.querySelector("[data-go]").addEventListener("click", (e) => {
@@ -422,7 +506,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
         gameSongAudio.preload = "auto";
         const source = ac.createMediaElementSource(gameSongAudio);
         songGainNode = ac.createGain();
-        songGainNode.gain.value = 0.13;
+        songGainNode.gain.value = 0.1;
         source.connect(songGainNode).connect(out);
       }
       gameSongAudio.pause();
@@ -430,6 +514,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       gameSongAudio.currentTime = 0;
     }
     build(pick);
+    w.querySelector(".rg-hud span").textContent = STAGE.lighter ? "Past · 라이터" : "못 박기";
     intro.remove();
     if (ac.state === "suspended") ac.resume();
     if (STAGE.lighter) gameSongAudio.play().catch(() => {});
@@ -464,7 +549,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     if (STAGE.lighter) {
       flameDown = true;
       clearTimeout(songRestoreTimer);
-      songGainNode?.gain.setTargetAtTime(0.065, ac.currentTime, 0.035);
+      songGainNode?.gain.setTargetAtTime(0.045, ac.currentTime, 0.08);
       SFX.flick(ac.currentTime);
       startFlame(ac.currentTime);
       return;
@@ -528,46 +613,131 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     flameNoise = null;
     flameNoiseGain = null;
   }
+  function drawLighterRoom(W, H, now) {
+    const wall = g.createLinearGradient(0, 0, 0, H);
+    wall.addColorStop(0, "#f5e3ef");
+    wall.addColorStop(0.58, "#f3e4df");
+    wall.addColorStop(1, "#e8cfc3");
+    g.fillStyle = wall;
+    g.fillRect(0, 0, W, H);
+    const glow = g.createRadialGradient(W * 0.38, H * 0.24, 4, W * 0.38, H * 0.24, W * 0.68);
+    glow.addColorStop(0, "rgba(255,250,231,.54)");
+    glow.addColorStop(1, "rgba(255,250,231,0)");
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H * 0.62);
+
+    const wx = W * 0.07;
+    const wy = H * 0.075;
+    const ww = W * 0.24;
+    const wh = H * 0.17;
+    g.fillStyle = "rgba(255,255,255,.28)";
+    g.beginPath();
+    g.roundRect(wx - 5, wy - 5, ww + 10, wh + 10, 9);
+    g.fill();
+    const glass = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
+    glass.addColorStop(0, "#d8e7df");
+    glass.addColorStop(1, "#f6e9d6");
+    g.fillStyle = glass;
+    g.beginPath();
+    g.roundRect(wx, wy, ww, wh, 6);
+    g.fill();
+    g.strokeStyle = "rgba(135,111,118,.28)";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(wx + ww * 0.52, wy + 2);
+    g.lineTo(wx + ww * 0.52, wy + wh - 2);
+    g.moveTo(wx + 2, wy + wh * 0.58);
+    g.lineTo(wx + ww - 2, wy + wh * 0.58);
+    g.stroke();
+    g.fillStyle = "rgba(220,169,184,.24)";
+    g.beginPath();
+    g.moveTo(wx - 8, wy - 4);
+    g.quadraticCurveTo(wx + ww * 0.12, wy + wh * 0.15, wx + ww * 0.12, wy + wh + 12);
+    g.lineTo(wx - 8, wy + wh + 12);
+    g.fill();
+
+    const shelfY = H * 0.63;
+    g.fillStyle = "rgba(127,91,100,.13)";
+    g.fillRect(0, shelfY, W, 5);
+    g.fillStyle = "rgba(255,249,239,.23)";
+    g.fillRect(0, shelfY + 5, W, H * 0.12);
+    g.fillStyle = "rgba(113,82,80,.12)";
+    g.fillRect(0, H * 0.75, W, 3);
+    g.fillStyle = "rgba(255,248,236,.32)";
+    g.fillRect(0, H * 0.755, W, H * 0.245);
+
+    const cx = W * 0.88;
+    const cy = H * 0.46;
+    g.fillStyle = "rgba(121,92,103,.16)";
+    g.beginPath();
+    g.arc(cx, cy, Math.min(W, H) * 0.045, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "rgba(255,250,241,.76)";
+    g.beginPath();
+    g.arc(cx, cy, Math.min(W, H) * 0.039, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "rgba(105,83,93,.48)";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx, cy - Math.min(W, H) * 0.021);
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.min(W, H) * 0.019, cy + 4);
+    g.stroke();
+    const px = W * 0.09;
+    const py = shelfY - 8;
+    g.fillStyle = "rgba(183,133,123,.34)";
+    g.beginPath();
+    g.roundRect(px - 13, py - 2, 26, 22, 5);
+    g.fill();
+    g.strokeStyle = "rgba(98,126,104,.46)";
+    g.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const sway = Math.sin(now / 1800 + i) * 2;
+      g.beginPath();
+      g.moveTo(px, py);
+      g.quadraticCurveTo(px + (i - 1.5) * 9 + sway, py - 25, px + (i - 1.5) * 12 + sway, py - 31 - (i % 2) * 5);
+      g.stroke();
+    }
+  }
   function releaseLighter() {
     if (!flameDown) return;
     flameDown = false;
     const t = gameSongAudio.currentTime - offset;
-    songGainNode?.gain.setTargetAtTime(0.055, ac.currentTime, 0.035);
+    songGainNode?.gain.setTargetAtTime(0.045, ac.currentTime, 0.08);
     stopFlame(ac.currentTime);
     SFX.extinguish(ac.currentTime);
     clearTimeout(songRestoreTimer);
-    songRestoreTimer = setTimeout(() => songGainNode?.gain.setTargetAtTime(0.13, ac.currentTime, 0.18), 450);
+    songRestoreTimer = setTimeout(() => songGainNode?.gain.setTargetAtTime(0.1, ac.currentTime, 0.28), 650);
     swing = performance.now();
-    const best = nails.filter((n) => !n.state && n.burn > 0).sort((a, b) => Math.abs(t - beatTime(a.hit)) - Math.abs(t - beatTime(b.hit)))[0];
-    if (!best || Math.abs(t - beatTime(best.hit)) > WIN.ok) return;
+    const best = nails.filter((n) => {
+      const d = t - beatTime(n.hit);
+      return !n.state && n.burn > 0 && d >= -LIGHTER_RELEASE.early && d <= LIGHTER_RELEASE.late;
+    }).sort((a, b) => Math.abs(t - beatTime(a.hit)) - Math.abs(t - beatTime(b.hit)))[0];
+    if (!best) return;
     if (best.kind === "heart") {
       best.state = "burnt";
       best.burnAt = performance.now();
-      SFX.miss(ac.currentTime);
       combo = 0;
       score = Math.max(0, score - 50);
-      pops.push({ text: "Do not burn the photo!", at: performance.now(), miss: true });
+      pops.push({ text: "우리 사진은 살려요", at: performance.now(), miss: true });
       return;
     }
-    const duration = 54 / (Math.min(innerWidth, 520) * 0.34);
-    const complete = best.burn >= duration * 0.82;
+    const burnDuration = lighterMetrics(innerWidth).burnDuration;
+    const complete = best.burn >= burnDuration * LIGHTER_RELEASE.complete;
     const d = Math.abs(t - beatTime(best.hit));
     best.state = complete ? (d <= WIN.perfect ? "perfect" : d <= WIN.good ? "good" : "ok") : "miss";
     best.burnAt = performance.now();
     if (best.state === "miss") {
       cnt.miss++;
       combo = 0;
-      SFX.miss(ac.currentTime);
-      pops.push({ text: "Hold until the paper is gone", at: performance.now(), miss: true });
+      pops.push({ text: "쪽지가 다 탈 때까지 천천히", at: performance.now(), miss: true });
       return;
     }
     cnt[best.state]++;
     combo++;
     maxCombo = Math.max(maxCombo, combo);
     score += PTS[best.state] + Math.min(combo, 30) * 2;
-    SFX.burn(ac.currentTime);
-    pops.push({ text: { perfect: "Perfect!", good: "Nice!", ok: "Close!" }[best.state], at: performance.now() });
-    navigator.vibrate?.(best.state === "perfect" ? 15 : 8);
   }
   w.addEventListener("pointerdown", onTap);
   window.addEventListener("pointerup", releaseLighter);
@@ -596,16 +766,25 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     if (over) return;
     const t = STAGE.lighter ? gameSongAudio.currentTime : ac.currentTime - offset;
     for (const n of nails) { // 지나간 못 = 놓침
-      if (!n.state && t - beatTime(n.hit) > WIN.ok) {
+      const missWindow = STAGE.lighter ? LIGHTER_RELEASE.late : WIN.ok;
+      if (!n.state && t - beatTime(n.hit) > missWindow) {
         if (n.kind === "heart") {
-          n.state = "safe";
+          n.state = STAGE.lighter && n.burn > 0 ? "burnt" : "safe";
+          if (n.state === "burnt") {
+            n.burnAt = now;
+            combo = 0;
+            score = Math.max(0, score - 50);
+          }
           continue;
         }
         n.state = "miss";
+        n.burnAt = now;
         cnt.miss++;
         combo = 0;
-        SFX.miss(ac.currentTime);
-        pops.push({ text: "놓침", at: now, miss: true });
+        if (!STAGE.lighter) {
+          SFX.miss(ac.currentTime);
+          pops.push({ text: "놓침", at: now, miss: true });
+        }
       }
     }
     const W = innerWidth;
@@ -749,101 +928,103 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   /** 5단계 장면: 줄에 매달린 쪽지가 흘러오고, 아래에서 라이터를 든 손이 불을 붙임 */
   const ashes = [];
   function drawLighter(now, t, beats, W, H) {
-    const y0 = H * 0.26; // 줄 높이
-    const fx = W * 0.5; // 불꽃 자리
-    const v = Math.min(W, 520) * 0.34; // 흐르는 속도 (px/초)
-    const pw = 54;
-    const ph = 66;
-    const flameY = y0 + 8 + ph + 20;
-    const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#efe6ee");
-    bg.addColorStop(1, "#e2dae6");
-    g.fillStyle = bg;
-    g.fillRect(0, 0, W, H);
-    // 줄 (살짝 처짐)
-    g.strokeStyle = INK;
-    g.lineWidth = 2;
+    const { paperW: pw, paperH: ph, speed: v, burnDuration } = lighterMetrics(W);
+    const y0 = H * 0.29;
+    const fx = W * 0.64;
+    const flameY = y0 + ph + 30;
+    drawLighterRoom(W, H, now);
+    // 살짝 처진 빨랫줄과, 불꽃 위치를 감싸는 은은한 빛.
+    g.strokeStyle = "rgba(100,76,81,.56)";
+    g.lineWidth = 2.2;
     g.beginPath();
     g.moveTo(0, y0);
-    g.quadraticCurveTo(W / 2, y0 + 14, W, y0);
+    g.quadraticCurveTo(W / 2, y0 + 16, W, y0);
     g.stroke();
-    const sag = (x) => y0 + 14 * (1 - ((x - W / 2) / (W / 2)) ** 2) * 0.5;
-    // 불꽃 자리 표시 (점선)
-    g.setLineDash([4, 6]);
-    g.strokeStyle = "rgba(38,38,38,.25)";
-    g.beginPath();
-    g.moveTo(fx, y0 + 6);
-    g.lineTo(fx, flameY - 6);
-    g.stroke();
-    g.setLineDash([]);
+    const sag = (x) => y0 + 16 * (1 - ((x - W / 2) / (W / 2)) ** 2) * 0.5;
+    const flameGlow = g.createRadialGradient(fx, flameY - 10, 2, fx, flameY - 10, 100);
+    flameGlow.addColorStop(0, flameDown ? "rgba(255,177,101,.14)" : "rgba(255,215,171,.07)");
+    flameGlow.addColorStop(1, "rgba(255,215,171,0)");
+    g.fillStyle = flameGlow;
+    g.fillRect(fx - 100, flameY - 110, 200, 180);
     const frameDt = lastLighterFrame ? Math.min(0.05, (now - lastLighterFrame) / 1000) : 0;
     lastLighterFrame = now;
     for (const n of nails) {
       const target = beatTime(n.hit);
-      const centerAt = target - (pw / v) / 2;
+      const centerAt = target - burnDuration / 2;
       const x = fx + (centerAt - t) * v;
-      if (flameDown && !n.state && Math.abs(x - fx) < pw / 2) n.burn = Math.min(pw / v, n.burn + frameDt);
+      if (flameDown && !n.state && Math.abs(x - fx) < pw / 2) n.burn = Math.min(burnDuration, n.burn + frameDt);
       if (x < -pw || x > W + pw) continue;
-      const top = sag(x) + 6;
-      let keep = n.burn > 0 ? Math.max(0, 1 - n.burn / (pw / v)) : 1; // 타고 남은 비율 (아래부터 탐)
+      const top = sag(x) + 8;
+      let keep = n.burn > 0 ? Math.max(0, 1 - n.burn / burnDuration) : 1;
       if (n.burnAt) {
         const u = (now - n.burnAt) / 550;
         keep = Math.max(0, keep * (1 - u));
-        if (Math.random() < 0.6 && keep > 0) ashes.push({ x: x + (Math.random() - 0.5) * pw, y: top + ph * keep, vy: 20 + Math.random() * 40, vx: (Math.random() - 0.5) * 30, age: 0 });
+        if (Math.random() < 0.12 && keep > 0) ashes.push({ x: x + (Math.random() - 0.5) * pw, y: top + ph * keep, vy: 14 + Math.random() * 22, vx: (Math.random() - 0.5) * 18, age: 0 });
       }
-      // 빨래집게
-      g.fillStyle = PAPER;
-      g.strokeStyle = INK;
-      g.lineWidth = 2;
-      g.fillRect(x - 4, top - 10, 8, 14);
-      g.strokeRect(x - 4, top - 10, 8, 14);
+      const angle = Math.sin(target * 2.2) * 0.018;
+      // 나무 집게
+      g.fillStyle = "#b88870";
+      g.beginPath();
+      g.roundRect(x - 4.5, top - 11, 9, 14, 3);
+      g.fill();
       if (keep <= 0) continue;
       const hh = ph * keep;
       g.save();
+      g.translate(x, top);
+      g.rotate(angle);
+      g.shadowColor = "rgba(83,57,62,.16)";
+      g.shadowBlur = 10;
+      g.shadowOffsetY = 4;
+      g.fillStyle = n.kind === "heart" ? "#fffaf7" : ["#fff8e8", "#f7f0e5", "#fbf3eb"][Math.floor(target) % 3];
+      g.strokeStyle = "rgba(112,85,78,.45)";
+      g.lineWidth = 1.2;
       g.beginPath();
-      g.rect(x - pw / 2 - 2, top, pw + 4, hh);
+      g.roundRect(-pw / 2, 0, pw, ph, 4);
+      g.fill();
+      g.stroke();
+      g.shadowColor = "transparent";
+      g.shadowBlur = 0;
+      g.shadowOffsetY = 0;
+      g.beginPath();
+      g.rect(-pw / 2 - 2, 0, pw + 4, hh);
       g.clip();
       if (n.kind === "heart") { // 우리 사진 (폴라로이드)
-        g.fillStyle = "#fff";
-        g.fillRect(x - pw / 2, top, pw, ph);
-        g.strokeRect(x - pw / 2, top, pw, ph);
         g.fillStyle = "#f6d3dc";
-        g.fillRect(x - pw / 2 + 5, top + 5, pw - 10, ph - 22);
+        g.beginPath();
+        g.roundRect(-pw / 2 + 6, 7, pw - 12, ph - 28, 3);
+        g.fill();
         g.fillStyle = "#e8436b";
-        g.font = "22px system-ui, sans-serif";
+        g.font = "25px system-ui, sans-serif";
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.fillText("♥", x, top + (ph - 17) / 2 + 3);
+        g.fillText("♥", 0, ph * 0.43);
         g.fillStyle = INK;
         g.font = "700 9px system-ui, sans-serif";
-        g.fillText("우리", x, top + ph - 8);
+        g.fillText("우리", 0, ph - 9);
       } else { // 잔소리 쪽지
-        g.fillStyle = n.state === "miss" ? "#e7e4d6" : PAPER;
-        g.fillRect(x - pw / 2, top, pw, ph);
-        g.strokeRect(x - pw / 2, top, pw, ph);
-        g.strokeStyle = "rgba(38,38,38,.35)";
+        g.strokeStyle = "rgba(145,121,111,.2)";
         g.lineWidth = 1;
-        for (let k = 0; k < 3; k++) {
-          g.beginPath();
-          g.moveTo(x - pw / 2 + 7, top + 36 + k * 8);
-          g.lineTo(x + pw / 2 - 7 - (k === 2 ? 14 : 0), top + 36 + k * 8);
-          g.stroke();
-        }
-        g.fillStyle = INK;
-        g.font = "800 11px system-ui, sans-serif";
+        g.beginPath();
+        g.moveTo(-pw * 0.34, ph * 0.65);
+        g.lineTo(pw * 0.34, ph * 0.65);
+        g.moveTo(-pw * 0.34, ph * 0.75);
+        g.lineTo(pw * 0.22, ph * 0.75);
+        g.stroke();
+        g.fillStyle = "#5a4a48";
+        g.font = "600 12px system-ui, sans-serif";
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.fillText(n.text, x, top + 18);
+        g.fillText(n.text, 0, ph * 0.32);
       }
       g.restore();
-      if (n.burnAt && keep > 0) { // 타는 가장자리 불꽃
-        for (let k = 0; k < 5; k++) {
-          const fxk = x - pw / 2 + (k + 0.5) * (pw / 5);
-          const fh = 10 + Math.sin(now / 50 + k * 2) * 5;
-          g.fillStyle = k % 2 ? "#ffb347" : "#ff6a3d";
+      if (flameDown && n.burn > 0 && keep > 0 && Math.abs(x - fx) < pw * 0.62) {
+        for (let k = 0; k < 3; k++) {
+          const fxk = x - pw / 2 + (k + 1) * (pw / 4);
+          const fh = 7 + Math.sin(now / 140 + k * 2) * 3;
+          g.fillStyle = k % 2 ? "#ffc36f" : "#ff8b58";
           g.beginPath();
-          g.moveTo(fxk - 5, top + hh);
-          g.quadraticCurveTo(fxk, top + hh - fh * 1.6, fxk + 5, top + hh);
+          g.moveTo(fxk - 4, top + hh);
+          g.quadraticCurveTo(fxk, top + hh - fh, fxk + 4, top + hh);
           g.fill();
         }
       }
@@ -851,9 +1032,10 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     // 재
     for (let k = ashes.length - 1; k >= 0; k--) {
       const A = ashes[k];
-      A.age += 1 / 60;
-      A.x += A.vx / 60;
-      A.y += A.vy / 60;
+      const dt = frameDt || 1 / 60;
+      A.age += dt;
+      A.x += A.vx * dt;
+      A.y += A.vy * dt;
       if (A.age > 1.2) {
         ashes.splice(k, 1);
         continue;
@@ -863,56 +1045,67 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     }
     // 라이터 든 손 + 불꽃
     const sw = flameDown ? 1 : 0;
-    const k = (H * 0.5) / 811;
+    const handCropH = 580;
+    const k = (H * 0.27) / handCropH;
     if (ready(ART.lighter)) {
       const lx = fx - 135 * k;
       const ly = flameY - 58 * k + (1 - sw) * 6;
-      g.drawImage(ART.lighter, lx, ly, 325 * k, 811 * k);
-      const bottom = ly + 811 * k - 1;
-      if (bottom < H) { // 그림 아래로 잘린 팔을 화면 끝까지 (그림의 팔 양쪽 x=118·278)
-        g.fillStyle = PAPER;
-        g.fillRect(lx + 118 * k, bottom, 160 * k, H - bottom);
-        g.strokeStyle = INK;
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.moveTo(lx + 118 * k, bottom);
-        g.lineTo(lx + 118 * k, H);
-        g.moveTo(lx + 278 * k, bottom);
-        g.lineTo(lx + 278 * k, H);
-        g.stroke();
-      }
+      const sleeveY = ly + handCropH * k - 2;
+      const sleeve = g.createLinearGradient(fx, sleeveY, fx, H);
+      sleeve.addColorStop(0, "#d59aa1");
+      sleeve.addColorStop(0.5, "#c98691");
+      sleeve.addColorStop(1, "#bb7482");
+      g.fillStyle = sleeve;
+      g.strokeStyle = "rgba(121,74,80,.34)";
+      g.lineWidth = 1.2;
+      const sleeveHalf = 80 * k;
+      g.beginPath();
+      g.moveTo(fx - sleeveHalf, sleeveY);
+      g.quadraticCurveTo(fx - 40, sleeveY + H * 0.12, fx - 52, H * 0.88);
+      g.lineTo(fx - Math.min(52, W * 0.13), H);
+      g.lineTo(fx + Math.min(52, W * 0.13), H);
+      g.quadraticCurveTo(fx + 47, H * 0.84, fx + sleeveHalf, sleeveY);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.strokeStyle = "rgba(255,235,222,.48)";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(fx - 31 * k / 0.39, sleeveY + 5);
+      g.quadraticCurveTo(fx, sleeveY + 11, fx + sleeveHalf, sleeveY + 5);
+      g.stroke();
+      g.drawImage(ART.lighter, 0, 0, 325, handCropH, lx, ly, 325 * k, handCropH * k);
     }
     if (sw > 0) {
-      const fh = 30 + sw * 26;
-      const fl = g.createRadialGradient(fx, flameY - fh * 0.3, 2, fx, flameY - fh * 0.3, fh * 0.6);
+      const fh = 42 + Math.sin(now / 90) * 4;
+      const fl = g.createRadialGradient(fx, flameY - fh * 0.3, 2, fx, flameY - fh * 0.3, fh * 0.75);
       fl.addColorStop(0, "#fff6c8");
-      fl.addColorStop(0.5, "#ffb347");
+      fl.addColorStop(0.42, "#ffc36f");
       fl.addColorStop(1, "rgba(255,106,61,0)");
       g.fillStyle = fl;
       g.beginPath();
-      g.moveTo(fx - 9, flameY);
-      g.quadraticCurveTo(fx - 12, flameY - fh * 0.6, fx, flameY - fh);
-      g.quadraticCurveTo(fx + 12, flameY - fh * 0.6, fx + 9, flameY);
+      g.moveTo(fx - 12, flameY + 2);
+      g.quadraticCurveTo(fx - 16, flameY - fh * 0.55, fx, flameY - fh);
+      g.quadraticCurveTo(fx + 16, flameY - fh * 0.55, fx + 12, flameY + 2);
       g.closePath();
       g.fill();
     }
-    // 글
-    // The intro already explains hold/release; start straight with the selected song.
+    // 화면 아래는 탁자 가장자리처럼 부드럽게 가려 팔이 화면을 길게 채우지 않게 한다.
+    const tableY = H * 0.84;
+    const table = g.createLinearGradient(0, tableY, 0, H);
+    table.addColorStop(0, "rgba(244,224,214,.72)");
+    table.addColorStop(0.08, "rgba(238,216,205,.88)");
+    table.addColorStop(1, "rgba(232,207,195,.98)");
+    g.fillStyle = table;
+    g.fillRect(0, tableY, W, H - tableY);
+    g.strokeStyle = "rgba(141,103,99,.18)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, tableY);
+    g.quadraticCurveTo(W / 2, tableY - 4, W, tableY);
+    g.stroke();
+    // 판정 문구와 콤보를 매번 띄우지 않아 노래와 손동작에 집중할 수 있게 한다.
     while (pops.length && now - pops[0].at > 700) pops.shift();
-    g.textAlign = "center";
-    pops.forEach((q) => {
-      const a = 1 - (now - q.at) / 700;
-      g.globalAlpha = a;
-      g.fillStyle = q.miss ? "#9a8e98" : INK;
-      g.font = "800 22px system-ui, sans-serif";
-      g.fillText(q.text, W / 2, H * 0.12 + (1 - a) * 10);
-      g.globalAlpha = 1;
-    });
-    if (combo >= 3) {
-      g.fillStyle = INK;
-      g.font = "800 14px system-ui, sans-serif";
-      g.fillText(`${combo} 콤보`, W / 2, H * 0.12 + 28);
-    }
     w.querySelector("[data-s]").textContent = score.toLocaleString();
     if (beats > TOTAL_BEATS + 0.5) return finish();
     raf = requestAnimationFrame(draw);

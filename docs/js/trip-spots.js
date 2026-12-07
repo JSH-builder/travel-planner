@@ -1,17 +1,17 @@
 /* 스팟 탭 + 스팟 상세(사진·정보)·추가·추천 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612080053";
-import { icon } from "./icons.js?v=2612080053";
-import { isMaking, renderRecord } from "./record.js?v=2612080053";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612080053";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612080232";
+import { icon } from "./icons.js?v=2612080232";
+import { isMaking, renderRecord } from "./record.js?v=2612080232";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612080232";
 import {
   $, $$, CATS, SPOT_KEYS, bindProfile, dateRange, dayLabel, profileFields, readProfile, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612080053";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612080053";
-import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612080053";
-import { T, busy, reload } from "./trip.js?v=2612080053";
-import { checkBtn } from "./trip-schedule.js?v=2612080053";
-import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs, ensureFull } from "./trip-shared.js?v=2612080053";
+} from "./util.js?v=2612080232";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612080232";
+import { afterScheduleChange, costChip } from "./trip-cost.js?v=2612080232";
+import { T, busy, reload } from "./trip.js?v=2612080232";
+import { checkBtn } from "./trip-schedule.js?v=2612080232";
+import { act, bgAttrs, bindAutosave, closed, dayOptions, enriching, galleryOf, itemById, mediaOf, spots, thumbPathOf, trip, wikiAttrs, ensureFull } from "./trip-shared.js?v=2612080232";
 
 // ---------- 스팟 ----------
 export function spotsTab() {

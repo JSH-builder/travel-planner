@@ -1391,8 +1391,12 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
   background: #e1e4d0; color: #262626; text-align: center; }
 .nl-say { margin: 0; font-size: 19px; line-height: 1.5; padding: 14px 18px; background: #f6f5ec; border: 2px solid #262626; border-radius: 10px; }
 .nl-panels { display: flex; gap: 10px; max-width: 100%; }
+.nl-panels[hidden], .nl-lighter-preview[hidden] { display: none; }
 .nl-panels canvas { width: min(44vw, 200px); height: auto; transform: rotate(-1.2deg); }
 .nl-panels canvas + canvas { transform: rotate(1.4deg); }
+.nl-lighter-preview { display: block; width: min(86vw, 360px); height: auto; border-radius: 12px; box-shadow: 0 8px 24px rgba(115,78,82,.15); }
+.nl-intro.nl-lighter-intro { background: #f2e4ea; }
+.nl-intro.nl-lighter-intro .nl-say { background: rgba(255,250,246,.82); border-color: rgba(112,85,78,.42); }
 .nl-sub { margin: 0; font-size: 13px; opacity: .75; max-width: 320px; }
 .nl-song-pick { display: grid; gap: 6px; width: min(320px, 100%); text-align: left; font-size: 13px; font-weight: 800; }
 .nl-song-pick[hidden] { display: none; }
