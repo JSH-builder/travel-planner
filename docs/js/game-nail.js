@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612080118";
-import { shareTokenWithSW } from "./drive.js?v=2612080118";
+import { fileUrl, rpc } from "./api.js?v=2612080129";
+import { shareTokenWithSW } from "./drive.js?v=2612080129";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -262,6 +262,10 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   let BEAT = 0.5;
   let pickedSong = null;
   let gameSongAudio = null;
+  let songGainNode = null;
+  let flameNoise = null;
+  let flameNoiseGain = null;
+  let songRestoreTimer = 0;
   let rounds = [];
   let BREAK_BAR = -1;
   let TOTAL_BEATS = 0;
@@ -274,10 +278,23 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     nails.length = 0;
     let bar = 2; // 0~1마디: 준비
     if (STAGE.lighter) {
-      const chart = pickedSong?.notes?.normal || [];
+      const normal = pickedSong?.notes?.normal || [];
+      const chart = pickedSong?.notes?.hard?.length ? pickedSong.notes.hard : normal;
       const duration = Math.min(52, Number(pickedSong?.dur) || 52);
       const beatSec = BEAT;
-      const notes = chart.length ? chart.filter((sec) => sec < duration - 1) : LIGHTER_BARS.flatMap((key, bi) => P[key].map((o) => (bar + bi) * 4 * beatSec + o * beatSec));
+      const notes = chart.length ? chart.filter((sec) => {
+        if (sec >= duration - 1) return false;
+        const beat = sec / beatSec;
+        const bar = Math.floor(beat / 4);
+        const inBar = beat % 4;
+        const offbeat = Math.abs(beat - Math.round(beat)) > 0.12;
+        switch (bar % 4) {
+          case 0: return !offbeat; // 곧은 박으로 숨 고르기
+          case 1: return true; // 원곡에서 찾아낸 엇박까지 따라가기
+          case 2: return offbeat || Math.round(beat) % 3 !== 1; // 한 박씩 비워 리듬 바꾸기
+          default: return inBar < 3.5; // 마디 끝에 짧은 쉼
+        }
+      }) : LIGHTER_BARS.flatMap((key, bi) => P[key].map((o) => (bar + bi) * 4 * beatSec + o * beatSec));
       notes.forEach((at, i) => {
         const heart = i >= 8 && (i * 7) % 13 === 0;
         const center = Math.max(2, Number(at));
@@ -335,8 +352,9 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     tap: (t) => tone(t, 520, 0.04, "triangle", 0.12), // 빈 나무 탁
     miss: (t) => tone(t, 300, 0.15, "square", 0.06, 220),
     count: (t, hi) => tone(t, hi ? 1320 : 990, 0.05, "sine", 0.25),
-    flick: (t) => { noise(t, 0.05, 0.3, 3500); tone(t, 2400, 0.03, "square", 0.04); }, // 칙 (라이터)
-    burn: (t) => { noise(t + 0.02, 0.45, 0.22, 600); tone(t, 140, 0.3, "sine", 0.18, 90); }, // 화르륵
+    flick: (t) => { noise(t, 0.05, 0.16, 3500); tone(t, 2400, 0.03, "square", 0.025); },
+    extinguish: (t) => { noise(t, 0.07, 0.07, 1800); tone(t, 1200, 0.07, "sine", 0.025, 420); },
+    burn: (t) => { noise(t + 0.02, 0.45, 0.16, 600); tone(t, 140, 0.3, "sine", 0.12, 90); },
     meow: (t) => { const o = ac.createOscillator(); const v = ac.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(880, t + 0.18); o.frequency.linearRampToValueAtTime(600, t + 0.5);
       const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1400; f.Q.value = 3; v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(0.35, t + 0.05); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
       o.connect(f).connect(v).connect(out); o.start(t); o.stop(t + 0.6); }, // 냥~
@@ -361,7 +379,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   // ---------- 시작 (설명을 보고 '시작'을 누르면) ----------
   let T0 = Infinity;
   let sched = 0;
-  const beatTime = (b) => T0 + b * BEAT;
+  const beatTime = (b) => (STAGE.lighter ? 0 : T0) + b * BEAT;
   const intro = w.querySelector("[data-intro]");
   let raf = 0;
   let over = false;
@@ -403,9 +421,9 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
         gameSongAudio = new Audio();
         gameSongAudio.preload = "auto";
         const source = ac.createMediaElementSource(gameSongAudio);
-        const songGain = ac.createGain();
-        songGain.gain.value = 0.7;
-        source.connect(songGain).connect(out);
+        songGainNode = ac.createGain();
+        songGainNode.gain.value = 0.13;
+        source.connect(songGainNode).connect(out);
       }
       gameSongAudio.pause();
       gameSongAudio.src = fileUrl(pickedSong.audio);
@@ -442,10 +460,13 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   const pops = [];
   const onTap = (ev) => {
     if (!Number.isFinite(T0) || ev.target.closest("[data-x],.rg-result,[data-intro]")) return;
-    const t = ac.currentTime + ((ev.timeStamp || performance.now()) - performance.now()) / 1000 - offset;
+    const t = STAGE.lighter ? gameSongAudio.currentTime - offset : ac.currentTime + ((ev.timeStamp || performance.now()) - performance.now()) / 1000 - offset;
     if (STAGE.lighter) {
       flameDown = true;
+      clearTimeout(songRestoreTimer);
+      songGainNode?.gain.setTargetAtTime(0.065, ac.currentTime, 0.035);
       SFX.flick(ac.currentTime);
+      startFlame(ac.currentTime);
       return;
     }
     swing = performance.now();
@@ -483,10 +504,39 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   };
   let flameDown = false;
   let lastLighterFrame = 0;
+  function startFlame(t) {
+    if (flameNoise) return;
+    flameNoise = ac.createBufferSource();
+    flameNoise.buffer = noiseBuf;
+    flameNoise.loop = true;
+    const filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 2600;
+    filter.Q.value = 0.7;
+    flameNoiseGain = ac.createGain();
+    flameNoiseGain.gain.setValueAtTime(0.0001, t);
+    flameNoiseGain.gain.linearRampToValueAtTime(0.075, t + 0.06);
+    flameNoise.connect(filter).connect(flameNoiseGain).connect(out);
+    flameNoise.start(t);
+  }
+  function stopFlame(t) {
+    if (!flameNoise) return;
+    const source = flameNoise;
+    flameNoiseGain.gain.cancelScheduledValues(t);
+    flameNoiseGain.gain.setTargetAtTime(0.0001, t, 0.025);
+    source.stop(t + 0.12);
+    flameNoise = null;
+    flameNoiseGain = null;
+  }
   function releaseLighter() {
     if (!flameDown) return;
     flameDown = false;
-    const t = ac.currentTime - offset;
+    const t = gameSongAudio.currentTime - offset;
+    songGainNode?.gain.setTargetAtTime(0.055, ac.currentTime, 0.035);
+    stopFlame(ac.currentTime);
+    SFX.extinguish(ac.currentTime);
+    clearTimeout(songRestoreTimer);
+    songRestoreTimer = setTimeout(() => songGainNode?.gain.setTargetAtTime(0.13, ac.currentTime, 0.18), 450);
     swing = performance.now();
     const best = nails.filter((n) => !n.state && n.burn > 0).sort((a, b) => Math.abs(t - beatTime(a.hit)) - Math.abs(t - beatTime(b.hit)))[0];
     if (!best || Math.abs(t - beatTime(best.hit)) > WIN.ok) return;
@@ -544,7 +594,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   }
   function draw(now) {
     if (over) return;
-    const t = ac.currentTime - offset;
+    const t = STAGE.lighter ? gameSongAudio.currentTime : ac.currentTime - offset;
     for (const n of nails) { // 지나간 못 = 놓침
       if (!n.state && t - beatTime(n.hit) > WIN.ok) {
         if (n.kind === "heart") {
@@ -560,7 +610,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     }
     const W = innerWidth;
     const H = innerHeight;
-    const beats = (t - T0) / BEAT;
+    const beats = STAGE.lighter ? t / BEAT : (t - T0) / BEAT;
     if (STAGE.lighter) return drawLighter(now, t, beats, W, H);
     const groundY = H * 0.66;
     const bw = Math.min(W * 0.8, 400);
@@ -886,13 +936,16 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   function stop() {
     over = true;
     clearInterval(sched);
+    clearTimeout(songRestoreTimer);
     cancelAnimationFrame(raf);
     removeEventListener("resize", fit);
     w.removeEventListener("pointerdown", onTap);
     window.removeEventListener("pointerup", releaseLighter);
     window.removeEventListener("pointercancel", releaseLighter);
+    stopFlame(ac.currentTime);
     gameSongAudio?.pause();
     gameSongAudio = null;
+    songGainNode = null;
     out.gain.setTargetAtTime(0, ac.currentTime, 0.05); // 예약해 둔 소리 끄기
   }
   return stop;
