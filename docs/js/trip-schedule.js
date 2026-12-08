@@ -1,20 +1,20 @@
 /* 일정 탭 + 고정 일정 편집 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612080720";
-import { isLocked, offerFollow } from "./trip-shift.js?v=2612080720";
-import { icon } from "./icons.js?v=2612080720";
-import { isMaking, renderRecord } from "./record.js?v=2612080720";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612080720";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612082115";
+import { isLocked, offerFollow } from "./trip-shift.js?v=2612082115";
+import { icon } from "./icons.js?v=2612082115";
+import { isMaking, renderRecord } from "./record.js?v=2612082115";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612082115";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612080720";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612080720";
-import { toMin } from "./geo.js?v=2612080720";
-import { costChip } from "./trip-cost.js?v=2612080720";
-import { voucherChip } from "./trip-voucher.js?v=2612080720";
-import { T, header, reload, schedule } from "./trip.js?v=2612080720";
-import { dateCandidates, dateDayHead } from "./date.js?v=2612080720";
-import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612080720";
+} from "./util.js?v=2612082115";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612082115";
+import { toMin } from "./geo.js?v=2612082115";
+import { costChip } from "./trip-cost.js?v=2612082115";
+import { voucherChip } from "./trip-voucher.js?v=2612082115";
+import { T, header, reload, schedule } from "./trip.js?v=2612082115";
+import { dateCandidates, dateDayHead } from "./date.js?v=2612082115";
+import { act, bgAttrs, closed, dayOf, dayOptions, days, itemById, mediaOf, spots, trip } from "./trip-shared.js?v=2612082115";
 
 // ---------- 일정 ----------
 export function scheduleTab() {

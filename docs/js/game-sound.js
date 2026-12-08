@@ -17,6 +17,12 @@ const SONGS = {
       72, 76, 79, 76, 84, null, 79, null, 81, null, 79, 76, 74, null, 76, null],
     clap: true,
   },
+  blocks: {
+    bpm: 96,
+    chords: [[45, 48, 52], [41, 45, 48], [48, 52, 55], [43, 47, 50]], // Am F C G
+    mel: [76, null, 72, null, 74, 76, 79, null, 77, null, 76, 74, 72, null, null, null,
+      74, null, 72, null, 71, 72, 74, null, 76, 74, 72, null, 69, null, null, null],
+  },
   stack: {
     bpm: 112,
     chords: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]], // C G Am F
