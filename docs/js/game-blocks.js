@@ -1,5 +1,5 @@
 /* 커플 게임 · 디저트 블록: 8×8 판에 아래 조각 3개를 끌어다 놓기. 가로·세로 줄이 꽉 차면 팡!
- * 조각 3개를 다 놓으면 새로 3개. 어느 조각도 놓을 자리가 없으면 끝. 돌리기 없음, 시간 제한 없음.
+ * 조각을 하나 놓으면 그 자리에 바로 새 조각. 어느 조각도 놓을 자리가 없으면 끝. 돌리기 없음, 시간 제한 없음.
  * 손맛: 끌 때 놓일 자리 미리 보기·터질 줄 반짝, 놓으면 쏙, 줄이 터지면 조각·점수 글자·콤보 글자·여러 줄이면 흔들림 + 소리·배경 음악
  * play(w, {done, sound}) → 그만둘 때 부를 함수 */
 
@@ -183,7 +183,10 @@ export function play(w, { done, sound }) {
       }
       navigator.vibrate?.(n >= 2 ? 25 : 12);
     } else combo = 0;
-    if (tray.every((p) => p.used)) deal();
+    // 쓴 칸만 바로 새 조각으로 (순서 상관없이) — 놓을 수 있는 조각이 하나도 없게 되면 몇 번 더 뽑아 봄
+    const fresh = () => ({ shape: SHAPES[Math.floor(Math.random() * SHAPES.length)], color: Math.floor(Math.random() * COLORS.length), used: false, born: performance.now() });
+    tray[i] = fresh();
+    for (let k = 0; k < 15 && !tray.some((q) => anyFit(q.shape)); k++) tray[i] = fresh();
     if (!tray.some((p) => !p.used && anyFit(p.shape))) { // 놓을 곳이 없음 → 끝
       over = true;
       endAt = now;
@@ -282,7 +285,9 @@ export function play(w, { done, sound }) {
       const sc = Math.min(0.55, (W * 0.26) / (cw * cell), (cell * 2.6) / (ch * cell));
       const cs = cell * sc;
       const ok = anyFit(P.shape);
-      P.shape.forEach(([c, r]) => block(s.x - (cw * cs) / 2 + c * cs, s.y - (ch * cs) / 2 + r * cs, cs, P.color, ok ? 1 : 0.35));
+      const u = P.born ? Math.min(1, (now - P.born) / 260) : 1; // 새 조각은 쏙 커지며 등장
+      const grow = u < 1 ? 0.4 + 0.6 * u + Math.sin(u * Math.PI) * 0.15 : 1;
+      P.shape.forEach(([c, r]) => block(s.x - (cw * cs) / 2 + c * cs, s.y - (ch * cs) / 2 + r * cs, cs, P.color, ok ? 1 : 0.35, grow));
     });
     // 끌고 있는 조각 (손가락 위)
     if (drag) {
