@@ -406,6 +406,9 @@ def migrate_legacy(cloud: Cloud) -> None:
 # ---------- 백업·실행 ----------
 def backup(cloud: Cloud) -> None:
     BACKUP_DIR.mkdir(exist_ok=True)
+    files = sorted(BACKUP_DIR.glob("trips-*.json"), key=lambda f: f.stat().st_mtime)
+    if files and time.time() - files[-1].stat().st_mtime < BACKUP_EVERY_SEC:
+        return  # 최근 백업이 있으면 받지 않음 (재시작마다 서버 전송량을 쓰지 않게)
     data = cloud.owner_rpc("export_all")
     path = BACKUP_DIR / f"trips-{datetime.now():%Y%m%d-%H%M}.json"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -418,7 +421,16 @@ def run(cloud: Cloud, youtube_api_key: str = "", vapid_private_key: str = "") ->
     global YOUTUBE_API_KEY
     YOUTUBE_API_KEY = youtube_api_key or ""
     _log("▶️ YouTube 영상 검색: " + ("켜짐 (API 키 있음)" if YOUTUBE_API_KEY else "꺼짐 — 검색어 카드로만 보여 줘요 (README 'YouTube 영상' 참고)"))
-    migrate_legacy(cloud)
+    wait = 60
+    while True:
+        try:
+            migrate_legacy(cloud)
+            break
+        except CloudError as e:
+            restricted = "(402)" in str(e) or "restricted" in str(e)
+            _log(f"⏸️ 서버에 연결할 수 없어 {('30분' if restricted else f'{wait}초')} 뒤 다시 시도: {str(e)[:120]}")
+            time.sleep(1800 if restricted else wait)
+            wait = min(wait * 2, 1800)
     reset = cloud.owner_rpc("reset_stuck")
     if reset:
         _log(f"중단됐던 작업 {reset}건을 다시 대기열에 넣었습니다")
@@ -448,5 +460,9 @@ def run(cloud: Cloud, youtube_api_key: str = "", vapid_private_key: str = "") ->
             if enrich.run_once(cloud):  # 스팟 사진·정보 모으기 (AI 작업이 없을 때)
                 continue
         except CloudError as e:
-            _log(f"⚠️ {e} — 잠시 후 다시 시도합니다")
+            if "(402)" in str(e) or "restricted" in str(e):
+                _log("⏸️ Supabase 무료 사용량 한도 초과로 서버가 막혔어요 — 30분 뒤 다시 시도")
+                time.sleep(1800)
+            else:
+                _log(f"⚠️ {e} — 잠시 후 다시 시도합니다")
         time.sleep(POLL_SEC)
