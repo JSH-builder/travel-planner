@@ -1453,3 +1453,14 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .date-plan .hint { margin: 4px 0 0; }
 [data-dai] select.input { appearance: auto; }
 [data-dai] .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 📸 사진 찍기 (리듬 미니게임) */
+.gm-photo { background: #ffd0dc; color: #2b2233; }
+.ph-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.gm-photo .rg-x { color: #2b2233; }
+.ph-intro { position: absolute; inset: 0; z-index: 2; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 24px 18px;
+  background: linear-gradient(#ffe3ec, #ffd0dc); text-align: center; }
+.ph-prev { width: min(300px, 80vw); height: auto; border: 3px solid #2b2233; border-radius: 14px; background: #fff; }
+.ph-say { margin: 0; font-size: 18px; line-height: 1.5; padding: 14px 18px; background: #fff; border: 2.5px solid #2b2233; border-radius: 12px; max-width: 420px; }
+.ph-help { margin: 0; font-size: 14px; line-height: 1.55; color: #6a5664; max-width: 420px; }
+.ph-intro .btn { max-width: 320px; }

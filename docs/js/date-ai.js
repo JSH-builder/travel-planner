@@ -1,9 +1,9 @@
 /* AI 데이트 코스 짜기: 지역(시·도 → 시·군·구 → 동네) + 시간·이동·분위기·예산 → 작업기(Claude)가 시간표 코스를 만든다 */
-import { ownerRpc, rpc } from "./api.js?v=2612130030";
-import { icon } from "./icons.js?v=2612130030";
-import { openSheet } from "./ui.js?v=2612130030";
-import { $, esc, store, toast, todayISO } from "./util.js?v=2612130030";
-import { SIDO, hoodsOf, sigunguOf } from "./regions.js?v=2612130030";
+import { ownerRpc, rpc } from "./api.js?v=2612130135";
+import { icon } from "./icons.js?v=2612130135";
+import { openSheet } from "./ui.js?v=2612130135";
+import { $, esc, store, toast, todayISO } from "./util.js?v=2612130135";
+import { SIDO, hoodsOf, sigunguOf } from "./regions.js?v=2612130135";
 
 const TIMES = [["점심부터", "11:30", "18:00"], ["오후~밤", "14:00", "21:00"], ["저녁만", "17:30", "22:30"], ["하루 종일", "11:00", "22:00"]];
 const MOVES = [["car", "🚗 차"], ["transit", "🚇 대중교통"], ["walk", "🚶 걸어서"]];
@@ -102,7 +102,7 @@ export function openDateAI({ trip = null, day = "" } = {}) {
       await rpc("request_job", { p_trip: id, p_type: "date", p_params: { pref } });
       s.close(true);
       toast("AI가 코스를 짜고 있어요 · 다 되면 여기에 바로 채워져요");
-      if (trip) (await import("./trip.js?v=2612130030")).reload();
+      if (trip) (await import("./trip.js?v=2612130135")).reload();
       else location.hash = `#/trip/${id}/schedule`;
     } catch (err) {
       toast(err.message);
