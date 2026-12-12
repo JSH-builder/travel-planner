@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612130023";
-import { shareTokenWithSW } from "./drive.js?v=2612130023";
+import { fileUrl, rpc } from "./api.js?v=2612130030";
+import { shareTokenWithSW } from "./drive.js?v=2612130030";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -337,8 +337,21 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   let stageNo = 1;
   let BEAT = 0.5;
   let pickedSong = null;
-  let gameSongAudio = null;
+  // 노래: <audio>의 currentTime은 휴대폰에서 덜컥거리며 갱신돼 박자가 어긋남 → 통째로 풀어서(AudioBuffer) Web Audio 시계로 재생.
+  // 노래 속 시각 = ac.currentTime - songStart (1~4단계와 같은 시계라 '박자 맞추기' 보정값도 그대로 맞음)
+  let songSrc = null;
+  let songStart = Infinity;
   let songGainNode = null;
+  const songBufs = new Map(); // 주소 → 풀어 둔 노래 (다시 할 때 바로)
+  const songT = (ev) => ac.currentTime - songStart + (ev ? ((ev.timeStamp || performance.now()) - performance.now()) / 1000 : 0);
+  async function songBuffer(url) {
+    if (!songBufs.has(url)) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`노래를 못 불러왔어요 (${res.status})`);
+      songBufs.set(url, await ac.decodeAudioData(await res.arrayBuffer()));
+    }
+    return songBufs.get(url);
+  }
   let flameNoise = null;
   let flameNoiseGain = null;
   let songRestoreTimer = 0;
@@ -498,28 +511,43 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     if (lighter) loadGameSongs();
     else songWrap.hidden = true;
   }));
-  intro.querySelector("[data-go]").addEventListener("click", (e) => {
+  intro.querySelector("[data-go]").addEventListener("click", async (e) => {
     e.stopPropagation();
     if (STAGES[pick].lighter && !pickedSong) return;
+    if (ac.state === "suspended") ac.resume(); // 누른 순간에 깨워야 휴대폰에서 소리가 남
+    let buf = null;
     if (STAGES[pick].lighter) {
+      const go = e.currentTarget;
+      if (go.disabled) return;
+      go.disabled = true;
+      const label = go.textContent;
+      go.textContent = "노래 불러오는 중…";
+      try {
+        buf = await songBuffer(fileUrl(pickedSong.audio));
+      } catch (err) {
+        go.textContent = label;
+        go.disabled = false;
+        alert(err.message || "노래를 못 불러왔어요");
+        return;
+      }
+      if (over) return;
       STAGES[pick].bpm = Number(pickedSong.bpm) || STAGES[pick].bpm;
-      if (!gameSongAudio) {
-        gameSongAudio = new Audio();
-        gameSongAudio.preload = "auto";
-        const source = ac.createMediaElementSource(gameSongAudio);
+      if (!songGainNode) {
         songGainNode = ac.createGain();
         songGainNode.gain.value = 0.75;
-        source.connect(songGainNode).connect(out);
+        songGainNode.connect(out);
       }
-      gameSongAudio.pause();
-      gameSongAudio.src = fileUrl(pickedSong.audio);
-      gameSongAudio.currentTime = 0;
     }
     build(pick);
     w.querySelector(".rg-hud span").textContent = STAGE.lighter ? `${pickedSong.title} · 라이터` : "못 박기";
     intro.remove();
-    if (ac.state === "suspended") ac.resume();
-    if (STAGE.lighter) gameSongAudio.play().catch(() => {});
+    if (STAGE.lighter) {
+      songSrc = ac.createBufferSource();
+      songSrc.buffer = buf;
+      songSrc.connect(songGainNode);
+      songStart = ac.currentTime + 0.15;
+      songSrc.start(songStart);
+    }
     T0 = ac.currentTime + (STAGE.lighter ? 0 : 0.4);
     let schedBeat = 0;
     const calls = STAGE.lighter ? [] : [...nails].sort((a, b) => a.call - b.call);
@@ -547,7 +575,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   const pops = [];
   const onTap = (ev) => {
     if (!Number.isFinite(T0) || ev.target.closest("[data-x],.rg-result,[data-intro]")) return;
-    const t = STAGE.lighter ? gameSongAudio.currentTime - offset : ac.currentTime + ((ev.timeStamp || performance.now()) - performance.now()) / 1000 - offset;
+    const t = STAGE.lighter ? songT(ev) - offset : ac.currentTime + ((ev.timeStamp || performance.now()) - performance.now()) / 1000 - offset;
     if (STAGE.lighter) {
       flameDown = true;
       clearTimeout(songRestoreTimer);
@@ -725,10 +753,10 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       g.stroke();
     }
   }
-  function releaseLighter() {
+  function releaseLighter(ev) {
     if (!flameDown) return;
     flameDown = false;
-    const t = gameSongAudio.currentTime - offset;
+    const t = songT(ev) - offset;
     songGainNode?.gain.setTargetAtTime(0.55, ac.currentTime, 0.08);
     stopFlame(ac.currentTime);
     SFX.extinguish(ac.currentTime);
@@ -792,7 +820,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   }
   function draw(now) {
     if (over) return;
-    const t = STAGE.lighter ? gameSongAudio.currentTime - offset : ac.currentTime - offset;
+    const t = STAGE.lighter ? songT() - offset : ac.currentTime - offset;
     for (const n of nails) { // 지나간 못 = 놓침
       const missWindow = STAGE.lighter ? HOLD_WIN : WIN.ok;
       if (!n.state && t - beatTime(n.hit) > missWindow) {
@@ -1195,8 +1223,8 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     window.removeEventListener("pointerup", releaseLighter);
     window.removeEventListener("pointercancel", releaseLighter);
     stopFlame(ac.currentTime);
-    gameSongAudio?.pause();
-    gameSongAudio = null;
+    try { songSrc?.stop(); } catch {}
+    songSrc = null;
     songGainNode = null;
     out.gain.setTargetAtTime(0, ac.currentTime, 0.05); // 예약해 둔 소리 끄기
   }
