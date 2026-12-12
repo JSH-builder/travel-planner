@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612121847";
-import { shareTokenWithSW } from "./drive.js?v=2612121847";
+import { fileUrl, rpc } from "./api.js?v=2612130023";
+import { shareTokenWithSW } from "./drive.js?v=2612130023";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -861,7 +861,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       blockShape(g, bx, topY, bw, bh);
       nails.filter((n) => n.ri === ri).forEach((n) => {
         const dh = beats - n.call; // 손: 세우기 직전 내려와서 바로 올라감
-        if (dh > -0.4 && dh < 0.35) handsAt.push([xOf(bx, n.off), dh]);
+        if (dh > -0.4 && dh < 0.35 && !r.cat) handsAt.push([xOf(bx, n.off), dh]); // 고양이 판: 손 위치로 리듬이 보이지 않게 숨김
         if (beats < n.call - 0.02) return;
         let sink = 0;
         let bend = 0;
@@ -879,7 +879,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
     const inAnswer = curR && beats - curR.r.start >= 3.4 && beats - curR.r.start < 8.3;
     if (curR) {
       const next = nails.find((n) => n.ri === curR.ri && !n.state && n.hit >= beats - 0.5) || nails.filter((n) => n.ri === curR.ri).pop();
-      const tx = xOf(curR.bx, next ? next.off : 1.5);
+      const tx = curR.r.cat ? curR.bx + bw / 2 : xOf(curR.bx, next ? next.off : 1.5); // 고양이 판: 망치가 다음 못 자리로 따라가지 않음 (간격 = 리듬이 새지 않게)
       hamX = hamX == null ? tx : hamX + (tx - hamX) * 0.3;
       const sw = Math.max(0, 1 - (now - swing) / 140);
       const show = inAnswer ? Math.min(1, (beats - curR.r.start - 3.4) / 0.5) : 0;
@@ -906,17 +906,18 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
       hand(g, hx, hy, S * 0.8);
     });
 
-    // 4단계: 고양이가 올라와 화면을 가림 (소리를 믿고 쳐야 함)
+    // 4단계: 고양이가 손이 못을 세우기 전에 먼저 올라와 문제 마디를 통째로 가림 → '톡' 소리만 듣고 외워서 쳐야 함.
+    // 대답 마디까지 가린 채로 있다가(보이면 못 간격으로 리듬이 들통남) 다 치고 나서 내려감
     if (STAGE.cat) {
       for (const r of rounds) {
         if (!r.cat) continue;
         const p = beats - r.start;
-        if (p < 2.4 || p > 7.9) continue;
+        if (p < -0.45 || p > 8) continue; // 앞뒤 판의 못은 가리지 않게 (앞 판 마지막 못 ≤ -0.5박, 다음 판 첫 못 = 8박)
         if (!r.meowed) {
           r.meowed = true;
           SFX.meow(ac.currentTime + 0.05);
         }
-        const up = ease(Math.min(1, (p - 2.4) / 0.6, (7.9 - p) / 0.5));
+        const up = ease(Math.max(0, Math.min(1, (p + 0.45) / 0.4, (8 - p) / 0.4)));
         const ch = H - (topY - nh - 50); // 화면 아래에서 고개를 내밀어 상자를 가릴 만큼
         const cw = ch * (558 / 381);
         const sway = Math.sin(now / 260) * 6;

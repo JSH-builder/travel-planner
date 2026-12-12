@@ -1,10 +1,10 @@
 /* 여행 기록 만들기: 블로그 글(AI) + 여행 영상(브라우저에서 자동 제작) */
-import { fileUrl, rpc, uploadFile } from "./api.js?v=2612121847";
-import { icon } from "./icons.js?v=2612121847";
-import { tripApi } from "./trip.js?v=2612121847";
-import { askName, askYes } from "./ui.js?v=2612121847";
-import { $, dayLabel, esc, isSpot, linkify, phase, toast, tripDays } from "./util.js?v=2612121847";
-import { makeTripVideo, videoSupported } from "./video.js?v=2612121847";
+import { fileUrl, rpc, uploadFile } from "./api.js?v=2612130023";
+import { icon } from "./icons.js?v=2612130023";
+import { tripApi } from "./trip.js?v=2612130023";
+import { askName, askYes } from "./ui.js?v=2612130023";
+import { $, dayLabel, esc, isSpot, linkify, phase, toast, tripDays } from "./util.js?v=2612130023";
+import { makeTripVideo, videoSupported } from "./video.js?v=2612130023";
 
 const OPENCUT_URL = "https://opencut.app";
 let made = null; // 방금 만든 영상 {url, blob, ext, seconds}
