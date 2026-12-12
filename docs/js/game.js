@@ -1,14 +1,14 @@
 /* 커플 게임: 위쪽 탭으로 게임 고르기 · 게임마다 두 사람 최고점 대결
- *  🔨 못 박기 (리듬 미니게임) · 🍉 과일 퐁당 (합치기) · 🍪 과자 팡팡 (3개 맞추기)
+ *  🚗 탑승 대작전 (3D 카트 퍼즐) · 🔨 못 박기 · 📸 사진 찍기 (리듬 미니게임) · 🍉 과일 퐁당 (합치기) · 🍪 과자 팡팡 (3개 맞추기)
  * 새 게임 = GAMES에 한 줄 + game-<id>.js 의 play(w, {done, audio, offset}) + game_add_score 허용 목록
  * 박자 맞추기: 폰·이어폰마다 소리가 늦게 나오는 만큼을 재서 리듬 게임에 보정 (localStorage rhythmOffset)
  */
-import { rpc } from "./api.js?v=2612130135";
-import { icon } from "./icons.js?v=2612130135";
-import { askName } from "./ui.js?v=2612130135";
-import { esc, store, toast } from "./util.js?v=2612130135";
-import { avatar, usInfo } from "./life.js?v=2612130135";
-import { makeSound } from "./game-sound.js?v=2612130135";
+import { rpc } from "./api.js?v=2612130137";
+import { icon } from "./icons.js?v=2612130137";
+import { askName } from "./ui.js?v=2612130137";
+import { esc, store, toast } from "./util.js?v=2612130137";
+import { avatar, usInfo } from "./life.js?v=2612130137";
+import { makeSound } from "./game-sound.js?v=2612130137";
 
 const $app = document.getElementById("app");
 const COLOR = ["#ff4d2e", "#3e63dd"];
@@ -25,17 +25,19 @@ const ac = () => {
 
 /** 게임 목록: 새 게임은 여기에 한 줄 추가 → 위쪽 탭에 나옴 */
 const GAMES = [
-  { id: "nail", name: "못 박기", emoji: "🔨", rhythm: true, load: () => import("./game-nail.js?v=2612130135"),
+  { id: "cart", name: "탑승 대작전", emoji: "🚗", load: () => import("./game-cart.js?v=2612130137"),
+    how: "화살표 앞이 비어 있는 카트를 눌러 탑승장으로 보내면, 줄 선 손님이 같은 색 카트에 3명씩 타고 출발해요. 단계를 연달아 깨는 도전! 탑승장이 꽉 막히거나 시간이 다 되면 끝. 판은 날마다 바뀌고, 같은 날엔 둘이 똑같은 판을 풀어요." },
+  { id: "nail", name: "못 박기", emoji: "🔨", rhythm: true, load: () => import("./game-nail.js?v=2612130137"),
     how: "5단계 리듬 게임! 손이 박자에 맞춰 못을 세우면 다음 마디에 같은 박자로 쾅쾅. 단계마다 반 박·엇박·고양이 방해, 마지막은 노래에 맞춰 라이터로 사진 태우기. 단계는 원하는 대로 골라서 할 수 있어요." },
-  { id: "photo", name: "사진 찍기", emoji: "📸", rhythm: true, load: () => import("./game-photo.js?v=2612130135"),
+  { id: "photo", name: "사진 찍기", emoji: "📸", rhythm: true, load: () => import("./game-photo.js?v=2612130137"),
     how: "리듬 게임! 토끼가 박자에 맞춰 포즈를 잡으면(뿅) 다음 마디에 같은 박자로 탭해서 찰칵. 찍는 동안 토끼는 가만히 있으니 박자를 기억해요. 스튜디오 → 바닷가 → 밤(불이 꺼져요) → 피날레, 끝나면 엽서가 와요." },
-  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612130135"),
+  { id: "merge", name: "과일 퐁당", emoji: "🍉", load: () => import("./game-merge.js?v=2612130137"),
     how: "과일을 떨어뜨려 같은 과일끼리 부딪히면 한 단계 큰 과일이 돼요. 블루베리 → … → 수박! 과일이 위쪽 빨간 선을 넘어 2초 넘게 있으면 끝." },
-  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612130135"),
+  { id: "match3", name: "과자 팡팡", emoji: "🍪", load: () => import("./game-match.js?v=2612130137"),
     how: "옆 과자와 자리를 바꿔 같은 과자 3개 이상을 줄 세우면 팡! 60초 동안 최대한 많이. 4개를 맞추면 줄 전체를 지우는 과자가 생기고 1초 보너스." },
-  { id: "blocks", name: "디저트 블록", emoji: "🧁", load: () => import("./game-blocks.js?v=2612130135"),
+  { id: "blocks", name: "디저트 블록", emoji: "🧁", load: () => import("./game-blocks.js?v=2612130137"),
     how: "아래 조각 3개 중 아무거나 끌어다 8×8 판에 놓아요. 세 조각을 다 놓아야 새 조각 3개가 나와요. 가로나 세로 줄이 꽉 차면 팡! 여러 줄을 한 번에, 연달아 터뜨리면 콤보 점수. 놓을 곳이 없으면 끝이에요." },
-  { id: "stack", name: "케이크 쌓기", emoji: "🎂", load: () => import("./game-stack.js?v=2612130135"),
+  { id: "stack", name: "케이크 쌓기", emoji: "🎂", load: () => import("./game-stack.js?v=2612130137"),
     how: "좌우로 오가는 케이크 층을 탭해서 아래 층 위에 얹어요. 어긋난 만큼 잘려 나가요. 딱 맞추면 ‘완벽!’, 3번 연속이면 케이크가 조금 넓어져요. 얼마나 높이 쌓을까요?" },
 ];
 let tab = GAMES[0].id;

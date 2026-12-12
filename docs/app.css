@@ -1436,6 +1436,24 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .bk-hud b { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .gm-blocks .rg-result { color: #fff; }
 
+/* 탑승 대작전 (3D) */
+.gm-cart { background: #ff9ebb; color: #3a1530; }
+.gm-cart .rg-x { color: #3a1530; }
+.gm-cart .rg-result { color: #fff; }
+.ct-stage { position: absolute; left: 0; right: 0; bottom: 0; top: calc(112px + var(--safe-t, 0px)); touch-action: manipulation; }
+.ct-stage canvas { display: block; width: 100%; height: 100%; }
+.ct-hud { position: absolute; top: calc(12px + var(--safe-t, 0px)); left: 104px; right: 12px; display: flex; justify-content: flex-end; gap: 8px; pointer-events: none; }
+.ct-hud div { display: grid; justify-items: center; min-width: 56px; padding: 4px 10px; border-radius: 14px; background: rgba(255,255,255,.85); }
+.ct-hud small { font-size: 11px; font-weight: 700; opacity: .7; }
+.ct-hud b { font-size: 20px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ct-time { position: absolute; top: calc(80px + var(--safe-t, 0px)); left: 16px; right: 16px; height: 10px; border-radius: 99px; background: rgba(255,255,255,.55); overflow: hidden; pointer-events: none; }
+.ct-time i { display: block; height: 100%; width: 100%; border-radius: inherit; background: #ff4f81; }
+.ct-time.hurry i { background: #e8251a; animation: ct-blink .5s infinite alternate; }
+@keyframes ct-blink { to { opacity: .45; } }
+.ct-msg { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); margin: 0; padding: 12px 20px; border-radius: 18px; background: #fff; color: #ff4f81;
+  font-size: 22px; font-weight: 900; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 0 rgba(0,0,0,.08); }
+.ct-msg:empty { display: none; }
+
 /* ---------- AI 데이트 코스 ---------- */
 .ai-date-cta { width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px; margin: 4px 0 6px; border-radius: 16px; border: 0; cursor: pointer; text-align: left; font: inherit;
   background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--ink); }

@@ -23,6 +23,13 @@ const SONGS = {
     mel: [76, null, 72, null, 74, 76, 79, null, 77, null, 76, 74, 72, null, null, null,
       74, null, 72, null, 71, 72, 74, null, 76, 74, 72, null, 69, null, null, null],
   },
+  cart: {
+    bpm: 118,
+    chords: [[48, 52, 55], [45, 48, 52], [43, 47, 50], [41, 45, 48]], // C Am G F
+    mel: [72, null, 74, 76, 79, null, 76, null, 74, null, 72, 74, 76, null, null, null,
+      77, null, 76, 74, 72, null, 74, null, 76, null, 74, 72, 71, null, 72, null],
+    clap: true,
+  },
   stack: {
     bpm: 112,
     chords: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]], // C G Am F
@@ -164,6 +171,10 @@ export function makeSound(ac) {
     big() { const t = now(); [0, 4, 7, 12, 16].forEach((s, k) => tone(t + k * 0.07, midi(72 + s), 0.3, { vol: 0.13 })); tone(t, 90, 0.4, { vol: 0.4, to: 45 }); },
     end() { const t = now(); [72, 67, 64, 60].forEach((m, k) => tone(t + k * 0.16, midi(m), 0.3, { vol: 0.2, type: "triangle" })); },
     fanfare() { const t = now(); [60, 64, 67, 72, 76, 79, 84].forEach((m, k) => tone(t + k * 0.07, midi(m), 0.35, { vol: 0.14 })); },
+    vroom() { const t = now(); tone(t, 90, 0.38, { type: "sawtooth", vol: 0.08, to: 230 }); tone(t, 140, 0.32, { type: "square", vol: 0.035, to: 340 }); }, // 부릉 (카트 출발)
+    honk() { const t = now(); [0, 0.13].forEach((d) => { tone(t + d, 415, 0.1, { type: "square", vol: 0.07 }); tone(t + d, 523, 0.1, { type: "square", vol: 0.05 }); }); }, // 빵빵 (막힘)
+    hop(n = 0) { tone(now(), 600 + n * 120, 0.12, { vol: 0.2, to: 1100 + n * 150 }); }, // 폴짝 (탑승)
+    whoosh() { const t = now(); noise(t, 0.35, { vol: 0.12, hp: 600, lp: 4000 }); tone(t, 300, 0.35, { vol: 0.1, to: 900, type: "triangle" }); }, // 휭 (출발)
     warn() { tone(now(), 880, 0.08, { vol: 0.08, type: "square" }); },
   };
 }

@@ -6,7 +6,7 @@
  * 반주는 장면마다 다른 편곡으로 끊김 없이 이어짐. 그림은 전부 코드로 그려 박자마다 들썩임.
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { LABEL, PTS, WIN, dialog, ease, judge, makeCanvas, makeClock, makeSynth, postcard, pulse, rankOf } from "./rhythm-core.js?v=2612130135";
+import { LABEL, PTS, WIN, dialog, ease, judge, makeCanvas, makeClock, makeSynth, postcard, pulse, rankOf } from "./rhythm-core.js?v=2612130137";
 
 const BPM = 116;
 const PAT = { // 한 마디 안에서 포즈를 바꾸는 박 (0~3.5)
