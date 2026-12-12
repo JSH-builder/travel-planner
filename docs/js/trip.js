@@ -1,36 +1,36 @@
 /* 여행 화면 핵심: 진입·새로고침·전체 틀·클릭 처리 (화면별 내용은 trip-*.js) */
-import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612121149";
-import { onUploaded } from "./upload-queue.js?v=2612121149";
+import { deleteFiles, fileUrl, flushOutbox, ownerKey, ownerRpc, rpc, signDocs, uploadFile } from "./api.js?v=2612121404";
+import { onUploaded } from "./upload-queue.js?v=2612121404";
 onUploaded(() => T && reload().catch(() => {}));
 window.addEventListener("bg-uploaded", () => T && reload().catch(() => {}));
-import "./native.js?v=2612121149";
-import { sortAndUpload } from "./trip-sort.js?v=2612121149";
-import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612121149";
-import { prefetchImages } from "./offline.js?v=2612121149";
-import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612121149";
-import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612121149";
-import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612121149";
-import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612121149";
-import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612121149";
-import { icon } from "./icons.js?v=2612121149";
-import { isMaking, renderRecord } from "./record.js?v=2612121149";
-import { askName, askYes, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612121149";
+import "./native.js?v=2612121404";
+import { sortAndUpload } from "./trip-sort.js?v=2612121404";
+import { openLate, shift, toggleLock } from "./trip-shift.js?v=2612121404";
+import { prefetchImages } from "./offline.js?v=2612121404";
+import { fillLegs, openDayPlan, openPlan } from "./trip-plan.js?v=2612121404";
+import { openYoutubeImport, openYoutubeNote } from "./trip-youtube.js?v=2612121404";
+import { afterScheduleChange, openCost, openTimelineMenu, syncTodosOnOpen, unplan } from "./trip-cost.js?v=2612121404";
+import { askDeleteVoucher, consumeShare, openVoucher, openVoucherBox, showVouchersOf } from "./trip-voucher.js?v=2612121404";
+import { copyAddress, disablePush, enablePush, fillPush, fillWorker, refreshPush } from "./trip-push.js?v=2612121404";
+import { icon } from "./icons.js?v=2612121404";
+import { isMaking, renderRecord } from "./record.js?v=2612121404";
+import { askName, askYes, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612121404";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612121149";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612121149";
-import { album, openCoverPicker, openMedia, pickAndUpload, deleteMediaMany, openItemPhotos, togglePick } from "./trip-album.js?v=2612121149";
-import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612121149";
-import { budget, openBudgetSettings, openExpense, syncSheetSoon, toggleSheetSync } from "./trip-money.js?v=2612121149";
-import { fillCommons, overview } from "./trip-overview.js?v=2612121149";
-import { openPrepEdit, prep } from "./trip-prep.js?v=2612121149";
-import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612121149";
-import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip, ensureFull, openVideoSheet } from "./trip-shared.js?v=2612121149";
-import { bindMemo, ledgerAdd, ledgerEdit, memoTab, rate } from "./date.js?v=2612121149";
-import { openDateAI } from "./date-ai.js?v=2612121149";
-import { bindUs, feedTab, toggleHeart, openAnniv, openCopyTo, openPost, openWishImport, usTab } from "./life.js?v=2612121149";
-import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612121149";
+} from "./util.js?v=2612121404";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612121404";
+import { album, openCoverPicker, openMedia, pickAndUpload, deleteMediaMany, openItemPhotos, togglePick } from "./trip-album.js?v=2612121404";
+import { openBookings, openEditTrip, openMenu, shareLink } from "./trip-menu.js?v=2612121404";
+import { budget, openBudgetSettings, openExpense, syncSheetSoon, toggleSheetSync } from "./trip-money.js?v=2612121404";
+import { fillCommons, overview } from "./trip-overview.js?v=2612121404";
+import { openPrepEdit, prep } from "./trip-prep.js?v=2612121404";
+import { openSchedule, scheduleTab } from "./trip-schedule.js?v=2612121404";
+import { act, enriching, errorPage, forget, isOwner, itemById, remember, spots, trip, ensureFull, openVideoSheet } from "./trip-shared.js?v=2612121404";
+import { bindMemo, ledgerAdd, ledgerEdit, memoTab, rate } from "./date.js?v=2612121404";
+import { openDateAI } from "./date-ai.js?v=2612121404";
+import { bindUs, feedTab, toggleHeart, openAnniv, openCopyTo, openPost, openWishImport, usTab } from "./life.js?v=2612121404";
+import { bindSpotSearch, openAddSpot, openGallery, openRecommend, openSpot, spotsTab } from "./trip-spots.js?v=2612121404";
 
 export const $app = document.getElementById("app");
 export const TABS = [
@@ -181,7 +181,7 @@ export async function reload() {
   const [data, rev] = await Promise.all([rpc("get_trip", { p_trip: T.id }), rpc("trip_rev", { p_trip: T.id }).catch(() => null)]);
   if (!T || !data) return;
   const expSig = (d) => JSON.stringify((d.expenses || []).map((e) => [e.id, e.title, e.amount, e.category, e.day_date, e.to_sheet]));
-  if (expSig(data) !== expSig(T.data) || data.trip.summary?.sheet_since !== T.data.trip.summary?.sheet_since) setTimeout(syncSheetSoon, 0); // 지출이 바뀌면 가계부 시트도
+  if (expSig(data) !== expSig(T.data) || data.trip.summary?.sheet_since !== T.data.trip.summary?.sheet_since || !!data.trip.summary?.sheet_off !== !!T.data.trip.summary?.sheet_off) setTimeout(syncSheetSoon, 0); // 지출이 바뀌면 가계부 시트도
   T.rev = rev; // 방금 받은 것과 같은 지문 → 다음 확인 때 또 받지 않게
   if (editing()) T.pending = data;
   else apply(data);

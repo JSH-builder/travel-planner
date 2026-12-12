@@ -11,7 +11,7 @@
 //  - ledger_read / ledger_add / ledger_update / ledger_delete (POST, 로그인) : 가계부 시트 읽기·한 줄 추가·고치기·지우기
 //      시트 모양: 탭마다 1행 E1=잔액 수식·F1=통장 이름, 2행 제목, 3행부터 A 년/월 · B 일자 · C 대분류 · D 소분류 · E 금액(지출은 -) · F 내용
 //      'A만 있는 줄' = 월 구분줄. 수식·G열 표·서식은 건드리지 않고 A~F 칸만 다룬다
-//  - ledger_sync_trip (POST, 로그인) : 여행 지출을 '여행 경비' 탭에 맞추기 (추가·고치기·비우기)
+//  - ledger_sync_trip (POST, 로그인) : 여행·데이트 지출을 '여행'·'데이트' 통장 탭에 맞추기 (추가·고치기·비우기)
 //  - music_upload / music_list (POST, 로그인) : 노래 파일을 희희락락/음악에 올리기 · 목록 (노트북 작업기가 받아 가 추억 영상에 씀)
 //  - reorg   (POST, 소유자)          : 예전 '여행 노트' 폴더 → '희희락락' 이름 바꾸고, 여행·데이트 폴더를 종류별 폴더로 옮기기 (파일 id는 그대로)
 // 로그인 = Supabase 로그인 토큰의 이메일이 허락된 계정(app_members)이거나, 작업기의 소유자 키.
@@ -284,7 +284,7 @@ async function ledgerAdd(b: Record<string, unknown>) {
   return { row: n };
 }
 
-// ---------- 여행 지출 → '여행 경비' 탭 맞추기 ----------
+// ---------- 여행·데이트 지출 → '여행' / '데이트' 통장 탭 맞추기 ----------
 // 앱의 여행 지출(expenses)을 기준으로: 새 지출은 한 줄 추가, 바뀐 지출은 그 줄 고치기, 지운 지출은 그 줄 비우기.
 // 시트에서 사람이 그 줄을 직접 고쳤으면 건드리지 않음(conflicts).
 const TRIP_CAT: Record<string, string> = { food: "식비", shopping: "쇼핑", ticket: "문화/여가", transport: "기타", stay: "기타", etc: "기타" };
@@ -299,10 +299,11 @@ function expVals(e: Exp, title: string): Cell[] {
 async function syncTrip(trip: string) {
   if (!UUID.test(trip)) throw new Error("잘못된 여행 id");
   const { data: st } = await sb.rpc("_sheet_state", { p_trip: trip });
-  if (!st?.trip || st.trip.kind !== "trip") throw new Error("여행을 찾을 수 없어요");
+  if (!st?.trip || !["trip", "date"].includes(st.trip.kind)) throw new Error("여행·데이트를 찾을 수 없어요");
   const id = await ledgerId();
-  const tab = (await ledgerTabs(id)).find((t: { title: string }) => t.title.includes("여행"));
-  if (!tab) throw new Error("가계부 시트에 '여행' 탭이 없어요");
+  const word = st.trip.kind === "date" ? "데이트" : "여행"; // 여행 → 여행 통장, 데이트 → 데이트 통장
+  const tab = (await ledgerTabs(id)).find((t: { title: string }) => t.title.includes(word));
+  if (!tab) throw new Error(`가계부 시트에 '${word}' 탭이 없어요`);
   const since: string | null = st.trip.since;
   const links = new Map<string, { tab: string; row: number; vals: Cell[]; cleared: boolean }>((st.links || []).map((l: { expense_id: string }) => [l.expense_id, l]));
   const want = (st.expenses as Exp[]).filter((e) => e.to_sheet === true || (e.to_sheet == null && !!since && Date.parse(e.created_at) >= Date.parse(since)))

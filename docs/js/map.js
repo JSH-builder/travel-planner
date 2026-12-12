@@ -1,8 +1,8 @@
 /* 우리 지도: 데이트·여행에서 다녀온 곳을 지도 한 장에 (Leaflet + OpenStreetMap 지도, 무료) */
-import { rpc } from "./api.js?v=2612121149";
-import { icon } from "./icons.js?v=2612121149";
-import { CATS, dayLabel, esc } from "./util.js?v=2612121149";
-import { coordsOf } from "./geo.js?v=2612121149";
+import { rpc } from "./api.js?v=2612121404";
+import { icon } from "./icons.js?v=2612121404";
+import { CATS, dayLabel, esc } from "./util.js?v=2612121404";
+import { coordsOf } from "./geo.js?v=2612121404";
 
 const $app = document.getElementById("app");
 const LEAFLET = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/";

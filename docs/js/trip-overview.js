@@ -1,20 +1,20 @@
 /* 홈(개요) 탭 */
-import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612121149";
-import { icon } from "./icons.js?v=2612121149";
-import { isMaking, renderRecord } from "./record.js?v=2612121149";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612121149";
+import { deleteFiles, fileUrl, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612121404";
+import { icon } from "./icons.js?v=2612121404";
+import { isMaking, renderRecord } from "./record.js?v=2612121404";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612121404";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612121149";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612121149";
-import { youtubeSection } from "./trip-youtube.js?v=2612121149";
-import { toMin } from "./geo.js?v=2612121149";
-import { $app, T, busy, jobBanner, schedule } from "./trip.js?v=2612121149";
-import { album } from "./trip-album.js?v=2612121149";
-import { budget } from "./trip-money.js?v=2612121149";
-import { prep } from "./trip-prep.js?v=2612121149";
-import { act, bgAttrs, coverOf, secHead, spots, thumbOf, trip, wikiAttrs } from "./trip-shared.js?v=2612121149";
+} from "./util.js?v=2612121404";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612121404";
+import { youtubeSection } from "./trip-youtube.js?v=2612121404";
+import { toMin } from "./geo.js?v=2612121404";
+import { $app, T, busy, jobBanner, schedule } from "./trip.js?v=2612121404";
+import { album } from "./trip-album.js?v=2612121404";
+import { budget } from "./trip-money.js?v=2612121404";
+import { prep } from "./trip-prep.js?v=2612121404";
+import { act, bgAttrs, coverOf, secHead, spots, thumbOf, trip, wikiAttrs } from "./trip-shared.js?v=2612121404";
 
 // ---------- 홈(개요) ----------
 // 원칙: 여행 중 길 위에서 폰을 연 사람이 '지금 뭘 하면 되지?'를 3초 안에 알 수 있게.
