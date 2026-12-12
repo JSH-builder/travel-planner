@@ -14,6 +14,7 @@
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -26,7 +27,7 @@ from typing import Callable, TypeVar
 import yaml
 from pydantic import BaseModel
 
-from .models import CATEGORY_DESC, BlogResult, PlanResult, RecommendResult, YoutubeResult
+from .models import CATEGORY_DESC, BlogResult, DatePlanResult, PlanResult, RecommendResult, YoutubeResult
 
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "system.md"
 TIMEOUT_SEC = 30 * 60
@@ -116,6 +117,50 @@ def recommend_prompt(trip: dict, category: str, count: int, request: str, existi
         + (f"사용자 요청: {request}\n" if request else "")
         + f"\n## 이미 목록에 있는 곳 (중복 금지)\n{', '.join(existing) or '(없음)'}\n\n"
         f"## 여행 정보\n```yaml\n{_yaml(trip)}```\n"
+    )
+
+
+def date_prompt(trip: dict, pref: dict, history: dict, web_search: bool, max_searches: int) -> str:
+    """AI 데이트 코스 짜기: 한 동네 안에서 시간표가 있는 코스."""
+    region = " ".join(x for x in (pref.get("sido"), pref.get("sigungu"), pref.get("hood")) if x) or trip.get("목적지") or ""
+    hood = pref.get("hood") or pref.get("sigungu") or region
+    day = (trip.get("기간") or "").split("~")[0].strip()
+    weekday = ""
+    try:
+        weekday = "월화수목금토일"[date.fromisoformat(day).weekday()] + "요일"
+    except ValueError:
+        pass
+    move = {"car": "자가용 (주차 가능한 곳 우선, 주차 정보 적기)", "transit": "대중교통 (역·정류장에서 걷기 좋은 곳)",
+            "walk": "걸어서만 (모든 장소가 서로 도보 15분 안쪽)"}.get(pref.get("move"), "상관없음")
+    visited = history.get("visited") or []
+    liked = [v["name"] for v in visited if (v.get("rating") or 0) >= 4][:15]
+    keys = {k for k in re.split(r"[·,/\s]+", f"{pref.get('hood') or ''} {(pref.get('sigungu') or '').split(' ')[-1]}")
+            if len(k) >= 2 and k not in ("시", "구", "동")}
+    wish = [w for w in (history.get("wish") or [])
+            if any(k.rstrip("시구동") in f"{w.get('area', '')} {w.get('name', '')}" for k in keys)][:15]
+    pref_view = {
+        "지역": region, "날짜": f"{day} {weekday}".strip(), "시간": f"{pref.get('start') or '14:00'} ~ {pref.get('end') or '21:00'}",
+        "이동": move, "분위기": ", ".join(pref.get("moods") or []) or "알아서", "1인_예산": pref.get("budget") or "상관없음",
+        "날씨": "비·추위 대비 실내 위주" if pref.get("indoor") else "", "요청": pref.get("request") or "",
+    }
+    return (
+        f"{_head()}\n## 이번 작업: 연인 데이트 코스 짜기 (하루, 한 동네)\n"
+        f"{_search_rule(web_search, max_searches)}"
+        f"'{hood}' 안에서 연인이 실제로 많이 가고 후기가 좋은 곳을 찾으세요 "
+        f"(예: '{hood} 데이트 코스', '{hood} 분위기 좋은 맛집', '{hood} 카페 추천', '{hood} 가볼만한곳' 같은 검색, "
+        "네이버 블로그·인스타그램·카카오맵 후기). 프랜차이즈보다 그 동네에서만 갈 수 있는 곳을 우선하세요.\n"
+        "규칙:\n"
+        "- 코스는 시간 안에 3~5곳. 식사 1번(시간이 길면 2번), 카페나 디저트 1번, 산책·구경·체험 1~2번처럼 종류를 섞고, "
+        "저녁 이후엔 야경·술집·노을처럼 분위기 있는 곳으로 마무리하세요.\n"
+        "- 모든 장소는 서로 이동 15분 안쪽(이동 방식 기준)으로, 동선이 되돌아가지 않게 순서를 정하세요. 다른 동네로 넘어가지 마세요.\n"
+        "- 그날 요일·시간에 실제로 영업하는지(휴무일·브레이크타임·라스트오더) 확인하고, 맞지 않으면 빼세요. 확인한 곳만 verified: true.\n"
+        "- time·end_time은 HH:MM, 머무는 시간은 현실적으로(식사 60~90분, 카페 60분, 산책 40~60분). 이동 시간만큼 다음 곳 시작을 늦추세요.\n"
+        "- 예약이 필요하거나 웨이팅이 긴 곳은 reservation_needed와 tips에 적으세요.\n"
+        "- backups: 비 오면 갈 실내, 웨이팅이 길 때 대신 갈 곳 등 2~3곳 (같은 동네).\n"
+        + (f"- 우리가 찜해 둔 곳 중 이 동네·조건에 맞는 곳이 있으면 코스에 먼저 넣으세요: {', '.join(w['name'] for w in wish)}\n" if wish else "")
+        + (f"- 예전에 다녀온 곳은 넣지 마세요: {', '.join(v['name'] for v in visited[:80])}\n" if visited else "")
+        + (f"- 예전에 하트를 많이 준 곳(취향 참고): {', '.join(liked)}\n" if liked else "")
+        + f"\n## 데이트 조건\n```yaml\n{_yaml({k: v for k, v in pref_view.items() if v})}```\n"
     )
 
 
@@ -280,7 +325,7 @@ def _secrets() -> list[str]:
 
 
 __all__ = [
-    "PlanResult", "RecommendResult", "BlogResult", "YoutubeResult", "run_claude", "plan_prompt", "recommend_prompt", "blog_prompt",
+    "PlanResult", "RecommendResult", "DatePlanResult", "date_prompt", "BlogResult", "YoutubeResult", "run_claude", "plan_prompt", "recommend_prompt", "blog_prompt",
     "youtube_prompt",
     "PlannerError", "Cancelled", "DEFAULT_MAX_SEARCHES", "CATEGORY_KO",
 ]

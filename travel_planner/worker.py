@@ -21,8 +21,8 @@ from pathlib import Path
 from . import enrich, gamejob, push, videojob, vouchers, youtube
 from .cloud import Cloud, CloudError
 from .planner import (
-    DEFAULT_MAX_SEARCHES, BlogResult, Cancelled, PlanResult, RecommendResult, YoutubeResult,
-    blog_prompt, plan_prompt, recommend_prompt, run_claude, youtube_prompt,
+    DEFAULT_MAX_SEARCHES, BlogResult, Cancelled, DatePlanResult, PlanResult, RecommendResult, YoutubeResult,
+    blog_prompt, date_prompt, plan_prompt, recommend_prompt, run_claude, youtube_prompt,
 )
 
 POLL_SEC = 10
@@ -163,6 +163,31 @@ def plan_result(p: PlanResult, trip: dict) -> dict:
     return {"items": items, "summary": summary, "days": [d for d in days if d["date"]]}
 
 
+def _mins(hhmm: str) -> int | None:
+    m = re.match(r"^\s*(\d{1,2}):(\d{2})", hhmm or "")
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def date_result(p: DatePlanResult, trip: dict, pref: dict) -> dict:
+    """데이트 코스 → 그날 시간표 항목 + 대안(날짜 없이 '갈 곳 후보')."""
+    day = trip.get("start_date") or ""
+    items = []
+    for s in p.course:
+        a, b = _mins(s.time), _mins(s.end_time)
+        items.append({
+            "category": s.category, "name": s.name, "area": s.area, "day_date": day, "time": s.time if a is not None else "",
+            "end_time": s.end_time if b is not None else "", "stay_min": (b - a) if a is not None and b is not None and b > a else None,
+            "note": s.note + (f"\n🚶 {s.move}" if s.move else ""), "price": s.price, "reservation_needed": s.reservation_needed,
+            "search_query": s.search_query_en, "source_url": s.source_url if s.verified else "", "verified": s.verified,
+        })
+    for b in p.backups:
+        items.append({"category": b.category, "name": b.name, "area": b.area, "day_date": "", "note": f"대안 · {b.note}",
+                      "search_query": b.search_query_en, "source_url": b.source_url if b.verified else "", "verified": b.verified})
+    summary = {"date_plan": {"theme": p.theme, "tips": p.tips, "budget": p.budget, "pref": pref,
+                             "made_at": datetime.now().isoformat(timespec="seconds")}}
+    return {"items": items, "summary": summary, "days": [{"date": day, "title": p.theme}] if day else []}
+
+
 def blog_record(data: dict) -> tuple[dict, set[str]]:
     """블로그용 실제 기록. (기록, 고를 수 있는 사진 id 집합)"""
     items = {i["id"]: i for i in data["items"]}
@@ -244,7 +269,7 @@ def process(cloud: Cloud, claimed: dict) -> None:
     data = cloud.rpc("get_trip", p_trip=trip_id)
     trip = data["trip"]
     inp = trip.get("input") or {}
-    label = {"plan": "🧭 새 여행 추천", "recommend": "✨ 추천 더 받기", "blog": "✍️ 블로그 글", "youtube": "📺 유튜브 정리", "video": "🎬 추억 영상"}.get(kind, kind)
+    label = {"plan": "🧭 새 여행 추천", "recommend": "✨ 추천 더 받기", "blog": "✍️ 블로그 글", "youtube": "📺 유튜브 정리", "video": "🎬 추억 영상", "date": "💞 데이트 코스"}.get(kind, kind)
     _log(f"{label} 시작: {trip['title']}" + (f" ({params})" if params else ""))
 
     last_sent = [0.0]
@@ -294,6 +319,15 @@ def process(cloud: Cloud, claimed: dict) -> None:
             videos = merge_videos(summary.get("videos"), verify_videos(r.videos), youtube_search(r.video_queries, per_query=1))
             queries = list(dict.fromkeys((summary.get("video_queries") or []) + r.video_queries))[:8]
             result = {"items": spot_rows(spots, trip), "summary": {"videos": videos, "video_queries": queries}}
+        elif kind == "date":
+            pref = params.get("pref") or (trip.get("input") or {}).get("date_pref") or {}
+            try:
+                history = cloud.owner_rpc("date_history") or {}
+            except CloudError:
+                history = {}
+            common["max_searches"] = min(common["max_searches"], 12)
+            p = run_claude(date_prompt(ctx, pref, history, web, common["max_searches"]), DatePlanResult, web_search=web, **common)
+            result = date_result(p, trip, pref)
         elif kind == "youtube":
             result = youtube_result(data, trip, ctx, params, web, common, on_progress)
         elif kind == "blog":

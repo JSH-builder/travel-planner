@@ -1,12 +1,12 @@
 /* 데이트 전용 화면: 코스 머리 · 갈 곳 후보 · '기록' 탭(오늘 몇 점 · 각자 한마디 · 장소별 하트·한 줄 · 쓴 돈) */
-import { rpc } from "./api.js?v=2612082124";
-import { icon } from "./icons.js?v=2612082124";
-import { $$, CATS, dayLabel, esc, isSpot, store, toast, todayISO, won } from "./util.js?v=2612082124";
-import { toMin } from "./geo.js?v=2612082124";
-import { T, render } from "./trip.js?v=2612082124";
-import { avatar, usInfo } from "./life.js?v=2612082124";
-import { dateTabIndex, ledgerNow, ledgerRowsOn, openLedgerForm, refreshLedger } from "./money.js?v=2612082124";
-import { bgAttrs, coverOf, trip, memoryVideoCard } from "./trip-shared.js?v=2612082124";
+import { rpc } from "./api.js?v=2612121149";
+import { icon } from "./icons.js?v=2612121149";
+import { $$, CATS, dayLabel, esc, isSpot, store, toast, todayISO, won } from "./util.js?v=2612121149";
+import { toMin } from "./geo.js?v=2612121149";
+import { T, render } from "./trip.js?v=2612121149";
+import { avatar, usInfo } from "./life.js?v=2612121149";
+import { dateTabIndex, ledgerNow, ledgerRowsOn, openLedgerForm, refreshLedger } from "./money.js?v=2612121149";
+import { bgAttrs, coverOf, trip, memoryVideoCard } from "./trip-shared.js?v=2612121149";
 
 export const isDate = () => T?.data?.trip?.kind === "date";
 
@@ -30,7 +30,19 @@ export function dateDayHead(d, sp) {
       <h3>${esc(dayLabel(d))}${t.destination ? ` · ${esc(t.destination)}` : ""}</h3></div>
     <span class="day-meta">${sp.length ? `<span class="muted small">다녀옴 ${sp.filter((i) => i.done).length}/${sp.length}</span>` : ""}
       ${dayCost ? `<button class="day-cost" data-tab="memo">${won(dayCost)}원</button>` : ""}</span>
-  </header>`;
+  </header>${datePlanCard()}`;
+}
+
+/** AI 코스 요약: 테마 · 2인 예상 비용 · 알아 둘 것 */
+function datePlanCard() {
+  const dp = trip().summary?.date_plan;
+  if (!dp?.theme) return "";
+  const pr = dp.pref || {};
+  const where = [pr.sigungu, pr.hood].filter(Boolean).join(" ");
+  return `<details class="date-plan" open><summary>${icon("sparkles", 15)} <b>${esc(dp.theme)}</b></summary>
+    <p class="muted small">${esc([where, pr.start && `${pr.start}~${pr.end}`, dp.budget].filter(Boolean).join(" · "))}</p>
+    ${(dp.tips || []).length ? `<ul>${dp.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+    <p class="hint">'대안 · '으로 시작하는 곳은 비 오거나 웨이팅이 길 때 바꿔 갈 후보예요.</p></details>`;
 }
 
 /** 아직 코스에 안 넣은 갈 곳 (찜에서 불러온 곳 등) */

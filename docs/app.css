@@ -1435,3 +1435,21 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .bk-hud small { font-size: 12px; opacity: .7; }
 .bk-hud b { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .gm-blocks .rg-result { color: #fff; }
+
+/* ---------- AI 데이트 코스 ---------- */
+.ai-date-cta { width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px; margin: 4px 0 6px; border-radius: 16px; border: 0; cursor: pointer; text-align: left; font: inherit;
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--ink); }
+.ai-date-cta > .ic:first-child { color: var(--accent); }
+.ai-date-cta b { display: block; font-size: 16px; }
+.ai-date-cta small { color: var(--ink-2); font-size: 13px; }
+.tl-empty.ai { border-style: solid; border-color: transparent; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); color: var(--ink); font-weight: 700; flex-wrap: wrap; }
+.tl-empty.ai .ic { color: var(--accent); }
+.tl-empty.ai small { font-weight: 400; color: var(--ink-2); }
+.date-plan { margin: 10px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--paper-2); }
+.date-plan summary { cursor: pointer; list-style: none; display: flex; gap: 6px; align-items: center; }
+.date-plan summary .ic { color: var(--accent); flex: none; }
+.date-plan ul { margin: 8px 0 4px; padding-left: 18px; font-size: 14px; }
+.date-plan li { margin: 3px 0; }
+.date-plan .hint { margin: 4px 0 0; }
+[data-dai] select.input { appearance: auto; }
+[data-dai] .chips { display: flex; flex-wrap: wrap; gap: 6px; }

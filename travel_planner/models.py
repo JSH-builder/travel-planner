@@ -201,3 +201,43 @@ class VoucherResult(BaseModel):
     key_info: list[str] = Field(description="현장에서 필요한 정보 2~8개 (좌석·객실·포함 사항·수하물·취소 규정·준비물·집합 장소 등)")
     has_qr: bool = Field(description="QR코드·바코드가 보이면 true")
     unclear: list[str] = Field(description="흐리거나 잘려서 확실하지 않은 부분 (없으면 빈 배열)")
+
+
+# ---------- 데이트 코스 ----------
+class DateStop(BaseModel):
+    """데이트 코스의 한 곳 (시간 순)."""
+
+    category: Category = Field(description=CATEGORY_DESC)
+    name: str = Field(description="네이버·카카오 지도에서 바로 검색되는 정확한 상호/장소명 (지점명 포함)")
+    area: str = Field(description="동네 이름 (예: 일산 정발산동, 삼송)")
+    time: str = Field(description="도착 시각 HH:MM")
+    end_time: str = Field(description="떠나는 시각 HH:MM")
+    move: str = Field(description="바로 앞 장소(첫 곳은 출발지)에서 오는 방법과 시간 (예: 도보 7분, 차 12분·주차 가능)")
+    note: str = Field(description="두세 문장: 여기서 무엇을 하고·먹는지, 둘이 즐기기 좋은 이유, 대표 메뉴·팁")
+    price: str = Field(description="2인 기준 대략 비용 (예: 2인 4만 원). 무료면 '무료'")
+    reservation_needed: bool
+    search_query_en: str = Field(description="구글맵·이미지 검색용 이름 + 동네 (한국어 상호 그대로도 됨)")
+    source_url: str = Field(description=SOURCE_DESC)
+    verified: bool = Field(description=VERIFIED_DESC)
+
+
+class DateBackup(BaseModel):
+    """비 오거나 문 닫았을 때·바꾸고 싶을 때 대신 갈 곳."""
+
+    category: Category = Field(description=CATEGORY_DESC)
+    name: str
+    area: str
+    note: str = Field(description="어떤 경우에 대신 가면 좋은지 한 문장 (예: 비 오면 · 웨이팅 길면)")
+    search_query_en: str
+    source_url: str = Field(description=SOURCE_DESC)
+    verified: bool = Field(description=VERIFIED_DESC)
+
+
+class DatePlanResult(BaseModel):
+    """AI 데이트 코스 짜기 결과."""
+
+    theme: str = Field(description="코스 이름 한 줄 (예: 호수공원 노을 산책과 정발산 와인바)")
+    course: list[DateStop] = Field(description="시간 순 코스")
+    backups: list[DateBackup] = Field(description="대안 2~3곳")
+    tips: list[str] = Field(description="그날 알아 둘 것 2~4개: 주차·웨이팅·예약·휴무·해 지는 시간·행사")
+    budget: str = Field(description="2인 예상 총비용 한 줄 (예: 2인 약 12만 원)")

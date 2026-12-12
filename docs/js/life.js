@@ -1,15 +1,16 @@
 /* 둘만의 앱: 시작 화면(여행·데이트·일상 고르기) · 데이트 목록 · 일상 피드 · 우리(D-day·기념일) · 찜 담기 */
-import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612082124";
-import { icon } from "./icons.js?v=2612082124";
-import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612082124";
-import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612082124";
-import { T, reload, render } from "./trip.js?v=2612082124";
-import { pickAndUpload } from "./trip-album.js?v=2612082124";
-import { thumbTile } from "./trip-schedule.js?v=2612082124";
-import { recapMonth } from "./recap.js?v=2612082124";
-import { syncPushLabel } from "./trip-push.js?v=2612082124";
-import { lazyWiki } from "./wiki.js?v=2612082124";
-import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612082124";
+import { fileUrl, ownerRpc, rpc, uploadFile } from "./api.js?v=2612121149";
+import { icon } from "./icons.js?v=2612121149";
+import { askName, askYes, closeSheet, isInstalled, openSheet, sheetIsOpen } from "./ui.js?v=2612121149";
+import { $, CATS, dayLabel, esc, isSpot, linkify, md, store, timeAgo, toast, todayISO } from "./util.js?v=2612121149";
+import { T, reload, render } from "./trip.js?v=2612121149";
+import { pickAndUpload } from "./trip-album.js?v=2612121149";
+import { thumbTile } from "./trip-schedule.js?v=2612121149";
+import { recapMonth } from "./recap.js?v=2612121149";
+import { syncPushLabel } from "./trip-push.js?v=2612121149";
+import { lazyWiki } from "./wiki.js?v=2612121149";
+import { act, closed, itemById, mediaOf, trip } from "./trip-shared.js?v=2612121149";
+import { openDateAI } from "./date-ai.js?v=2612121149";
 
 const $app = document.getElementById("app");
 const DAY = 86400000;
@@ -296,12 +297,15 @@ export async function openPick() {
 
 export function openNewDate() {
   const s = openSheet(`<p class="eyebrow">NEW DATE</p><h2 class="sheet-title">어떤 데이트예요?</h2>
+    <button class="ai-date-cta" type="button" data-ai-date>${icon("sparkles", 22)}<span class="grow"><b>AI로 코스 짜기</b><small>동네·시간·분위기만 고르면 시간표까지 짜 드려요</small></span>${icon("next", 18)}</button>
+    <p class="sub-label">직접 만들기</p>
     <form class="stack" data-date-new>
       <div class="field"><label>날짜</label><input class="input" type="date" name="start_date" value="${todayISO()}" required></div>
       <input class="input input-lg" name="title" maxlength="120" placeholder="예: 성수동 데이트" required aria-label="데이트 이름">
       <div class="field"><label>동네 <small class="muted">선택</small></label><input class="input" name="destination" maxlength="120" placeholder="예: 성수, 한남"></div>
       <button class="btn btn-ink btn-block" type="submit">만들기</button>
     </form>`);
+  $("[data-ai-date]", s.el).addEventListener("click", () => openDateAI());
   $("[data-date-new]", s.el).addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
