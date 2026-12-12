@@ -1,14 +1,14 @@
 /* 여행 화면 공용: 데이터 도우미·사진·저장·시트 닫기 */
-import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612121404";
-import { icon } from "./icons.js?v=2612121404";
-import { isMaking, renderRecord } from "./record.js?v=2612121404";
-import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612121404";
+import { deleteFiles, fileUrl, fullItem, ownerKey, ownerRpc, rpc, uploadFile } from "./api.js?v=2612121843";
+import { icon } from "./icons.js?v=2612121843";
+import { isMaking, renderRecord } from "./record.js?v=2612121843";
+import { askName, closeSheet, isInstalled, openInstallGuide, openSheet, openViewer, openYouTube, sheetIsOpen } from "./ui.js?v=2612121843";
 import {
   $, $$, CATS, SPOT_KEYS, dateRange, dayLabel, debounce, esc, imageSearchUrl, isSpot, linkify, mapsUrl, md, pad2, phase,
   routeUrl, safeUrl, spotQuery, stamp, store, timeAgo, toast, todayISO, tripDays, wdEn, won, ytSearchUrl,
-} from "./util.js?v=2612121404";
-import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612121404";
-import { T, apply, header, reload, render } from "./trip.js?v=2612121404";
+} from "./util.js?v=2612121843";
+import { commonsImages, lazyWiki, wikiThumb } from "./wiki.js?v=2612121843";
+import { T, apply, header, reload, render } from "./trip.js?v=2612121843";
 
 // ---------- 데이터 도우미 ----------
 export const trip = () => T.data.trip;
@@ -279,7 +279,7 @@ export async function openVideoSheet() {
     if (!file) return;
     const btn = s.el.querySelector("[data-add-song]");
     try {
-      const { uploadSong } = await import("./drive.js?v=2612121404");
+      const { uploadSong } = await import("./drive.js?v=2612121843");
       btn.classList.add("busy");
       await uploadSong(file, (p) => (btn.querySelector("[data-l]").textContent = `올리는 중 ${Math.round(p * 100)}%`));
       waiting.push(file.name.replace(/\.[^.]+$/, ""));

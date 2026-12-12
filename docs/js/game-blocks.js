@@ -1,5 +1,5 @@
 /* 커플 게임 · 디저트 블록: 8×8 판에 아래 조각 3개를 끌어다 놓기. 가로·세로 줄이 꽉 차면 팡!
- * 조각을 하나 놓으면 그 자리에 바로 새 조각. 어느 조각도 놓을 자리가 없으면 끝. 돌리기 없음, 시간 제한 없음.
+ * 세 조각을 다 놓으면 새 조각 3개. 남은 조각 중 어느 것도 놓을 자리가 없으면 끝. 돌리기 없음, 시간 제한 없음.
  * 손맛: 끌 때 놓일 자리 미리 보기·터질 줄 반짝, 놓으면 쏙, 줄이 터지면 조각·점수 글자·콤보 글자·여러 줄이면 흔들림 + 소리·배경 음악
  * play(w, {done, sound}) → 그만둘 때 부를 함수 */
 
@@ -68,14 +68,8 @@ export function play(w, { done, sound }) {
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (fits(shape, c, r)) return true;
     return false;
   };
-  function deal() {
-    for (let tries = 0; tries < 30; tries++) {
-      const set = [0, 1, 2].map(() => ({ shape: SHAPES[Math.floor(Math.random() * SHAPES.length)], color: Math.floor(Math.random() * COLORS.length), used: false }));
-      if (tries > 25 || set.some((p) => anyFit(p.shape))) {
-        tray = set;
-        return;
-      }
-    }
+  function deal(born = 0) {
+    tray = [0, 1, 2].map(() => ({ shape: SHAPES[Math.floor(Math.random() * SHAPES.length)], color: Math.floor(Math.random() * COLORS.length), used: false, born }));
   }
   deal();
 
@@ -183,10 +177,8 @@ export function play(w, { done, sound }) {
       }
       navigator.vibrate?.(n >= 2 ? 25 : 12);
     } else combo = 0;
-    // 쓴 칸만 바로 새 조각으로 (순서 상관없이) — 놓을 수 있는 조각이 하나도 없게 되면 몇 번 더 뽑아 봄
-    const fresh = () => ({ shape: SHAPES[Math.floor(Math.random() * SHAPES.length)], color: Math.floor(Math.random() * COLORS.length), used: false, born: performance.now() });
-    tray[i] = fresh();
-    for (let k = 0; k < 15 && !tray.some((q) => anyFit(q.shape)); k++) tray[i] = fresh();
+    // 세 조각을 다 놓아야 새 조각 3개 (봐주기 없이 그냥 뽑음)
+    if (tray.every((q) => q.used)) deal(performance.now());
     if (!tray.some((p) => !p.used && anyFit(p.shape))) { // 놓을 곳이 없음 → 끝
       over = true;
       endAt = now;
