@@ -109,6 +109,7 @@ export function makeSound(ac) {
     music.gain.cancelScheduledValues(ac.currentTime);
     music.gain.setValueAtTime(0.32, ac.currentTime);
     timer = setInterval(() => {
+      if (at < ac.currentTime) at = ac.currentTime + 0.05; // 화면이 잠깐 멈췄다 오면 밀린 음을 한꺼번에 몰아 치지 않고 지금부터 이어서
       while (at < ac.currentTime + 0.25) {
         const i = step % 32;
         const bar = Math.floor(i / 8);

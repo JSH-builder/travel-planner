@@ -6,8 +6,8 @@
  * 반주·효과음은 Web Audio로 직접 만들어 박자와 정확히 맞음. 참고: tools/game/REFERENCE_NOTES.md
  * play(w, {done, audio, offset, sound}) → 그만둘 때 부를 함수 */
 
-import { fileUrl, rpc } from "./api.js?v=2612130651";
-import { shareTokenWithSW } from "./drive.js?v=2612130651";
+import { fileUrl, rpc } from "./api.js?v=2612142129";
+import { shareTokenWithSW } from "./drive.js?v=2612142129";
 
 const WIN = { perfect: 0.065, good: 0.12, ok: 0.18 }; // 판정 범위(초): 넉넉하게
 const PTS = { perfect: 100, good: 60, ok: 30 };
@@ -514,7 +514,7 @@ export function play(w, { done, audio: ac, offset = 0, sound }) {
   intro.querySelector("[data-go]").addEventListener("click", async (e) => {
     e.stopPropagation();
     if (STAGES[pick].lighter && !pickedSong) return;
-    if (ac.state === "suspended") ac.resume(); // 누른 순간에 깨워야 휴대폰에서 소리가 남
+    if (ac.state !== "running") ac.resume().catch(() => {}); // 누른 순간에 깨워야 휴대폰에서 소리가 남
     let buf = null;
     if (STAGES[pick].lighter) {
       const go = e.currentTarget;
